@@ -442,3 +442,20 @@ translations in `MessageHub/lang/Settings/`. Their feature access decisions
 control navigation; MessageHub admin display entry points also check the
 matching feature before HTML and JSON operations. This does not alter the
 message queue, delivery log, retention periods, or transport recipients.
+
+The frameless ModularGrid zone styling changes only presentation in the
+consuming templates. It does not change their data processing, storage,
+retention, recipients or network requests.
+
+
+The ModularGrid zone and footer changes are presentation-only. Existing action and result elements are placed in the grid footer without
+copying or persisting their content. Structured results remain visible.
+No new network calls, storage, recipients or data retention are introduced.
+
+### ModularGrid presentation update
+
+ModularGrid filter and language-selector captions are integrated into the existing controls. The existing filter values, backend requests, persistence and recipients are unchanged.
+
+### Grid data presentation
+
+The grid category and status indicators now use the shared local ModularGrid presentation functions. Existing records and technical values are unchanged; no new network requests, storage or recipients are introduced.

@@ -15,21 +15,15 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 ?>
 <link rel="stylesheet" href="<?php echo htmlspecialchars($modularGridCssUrl, ENT_QUOTES); ?>" />
 <style>
+	.messagehub-main { --mg-table-max-height: 580px; --mg-table-max-height-narrow: 580px; }
+
 
 	.messagehub-shell { max-width: 1700px; }
 	.messagehub-shell h1 { margin: 0 0 8px 0; font-size: 24px; line-height: 1.2; font-weight: 600; }
 	.messagehub-shell p { margin: 0 0 12px 0; color: #555; max-width: 1200px; line-height: 1.45; }
-	.messagehub-grid .messagehub-panel { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; min-width: 0; width: 100%; padding: 8px 10px; border: 1px solid #e2e2e2; border-radius: 8px; background: #fff; overflow-x: auto; }
-	.messagehub-grid .messagehub-panel--filters { align-items: center; flex-wrap: nowrap; overflow-x: auto; }
-	.messagehub-grid .messagehub-panel > * { flex: 0 0 auto; }
-	.messagehub-main { border: 1px solid #e2e2e2; border-radius: 8px; background: #fff; padding: 4px 0; }
-	.messagehub-grid .mg-control-group { flex-direction: row; align-items: center; gap: 6px; min-width: auto; }
-	.messagehub-grid .mg-label { white-space: nowrap; color: #666; font-size: 12px; }
-	.messagehub-grid .mg-inline-buttons, .messagehub-grid .mg-filters { display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 8px; }
 	.messagehub-grid .mg-input, .messagehub-grid .mg-select, .messagehub-grid .mg-button { min-height: 28px; font-size: 13px; }
 	.messagehub-grid input[type="search"].mg-input { width: 340px; }
 	.messagehub-grid .mg-select { width: auto; min-width: 140px; }
-	.messagehub-grid .mg-table-scroll { height: 580px; overflow: auto; padding-bottom: 4px; }
 	.messagehub-grid .mg-table thead th { position: sticky; top: 0; z-index: 12; background: #fff; }
 	.messagehub-grid .mg-table th, .messagehub-grid .mg-table td { padding: 6px 8px; font-size: 13px; vertical-align: top; }
 	.messagehub-top-actions { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
@@ -39,16 +33,14 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	.messagehub-button-primary:hover { background: #284f7c; }
 	.messagehub-button-danger { border-color: #c8a2a2; color: #8a1f1f; }
 	.messagehub-button-danger:hover { background: #fff0f0; }
-	.messagehub-output { margin-top: 12px; padding: 8px 10px; border: 1px solid #e2e2e2; border-radius: 8px; background: #fff; color: #555; font-size: 13px; }
-	.messagehub-output strong { color: #222; }
 	.messagehub-cell-stack { display: grid; gap: 2px; min-width: 0; }
 	.messagehub-cell-main { font-weight: 600; color: #222; min-width: 0; overflow-wrap: anywhere; }
 	.messagehub-cell-sub { font-size: 12px; color: #666; min-width: 0; overflow-wrap: anywhere; }
 	.messagehub-value { margin: 0; max-height: 120px; overflow: auto; color: #333; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
-	.messagehub-pill { display: inline-flex; align-items: center; padding: 1px 6px; border: 1px solid #d6d6d6; border-radius: 999px; background: #fafafa; font-size: 11px; line-height: 1.35; color: #444; white-space: nowrap; }
-	.messagehub-pill-sent, .messagehub-pill-enabled { background: #eef7ee; border-color: #bddfbd; color: #226622; }
-	.messagehub-pill-failed, .messagehub-pill-disabled { background: #fff0f0; border-color: #e4b9b9; color: #8a1f1f; }
-	.messagehub-pill-processing { background: #edf6ff; border-color: #c3dff5; color: #284f7c; }
+
+
+
+
 
 	.message-type-sync-result pre { margin: 0; white-space: pre-wrap; }
 </style>
@@ -57,7 +49,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	<p><?php echo $e($t('lead_before_provider', 'Synchronizes discoverable')); ?> <code>IMessageTypeProvider</code> <?php echo $e($t('lead_after_provider', 'classes into MessageHub templates and default variants. Existing templates and variants are not overwritten.')); ?></p>
 	<div class="messagehub-grid">
 		<div id="message-type-sync-grid"></div>
-		<div class="messagehub-output message-type-sync-result"><pre id="message-type-sync-result"><?php echo $e($t('ready', 'Ready.')); ?></pre></div>
+		<div class="messagehub-output message-type-sync-result mg-action-status"><pre id="message-type-sync-result"><?php echo $e($t('ready', 'Ready.')); ?></pre></div>
 	</div>
 </div>
 <script type="module">
@@ -219,20 +211,17 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 
 						const languageGroup = document.createElement('label');
 						languageGroup.className = 'mg-control-group';
-						const languageLabel = document.createElement('span');
-						languageLabel.className = 'mg-label';
-						languageLabel.textContent = tr('language', 'Language');
 						const languageInput = document.createElement('select');
 						languageInput.className = 'mg-select';
+						languageInput.setAttribute('aria-label', tr('language', 'Language'));
 						LANGUAGE_OPTIONS.forEach((languageOption) => {
 							const option = document.createElement('option');
 							option.value = String(languageOption.value || '');
-							option.textContent = String(languageOption.label || languageOption.value || '');
+							option.textContent = tr('language', 'Language') + ': ' + String(languageOption.label || languageOption.value || '');
 							languageInput.appendChild(option);
 						});
 						languageInput.value = languageValue;
 						languageInput.addEventListener('change', () => { languageValue = languageInput.value || SELECTED_LANGUAGE; });
-						languageGroup.appendChild(languageLabel);
 						languageGroup.appendChild(languageInput);
 
 						const syncAllButton = createButton('messagehub-button messagehub-button-primary', tr('sync_all_providers', 'Sync all providers'));
@@ -253,11 +242,8 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	}
 
 	function renderInstalled(value, row) {
-		const installed = row && row.installed ? true : false;
-		const pill = document.createElement('span');
-		pill.className = 'messagehub-pill ' + (installed ? 'messagehub-pill-enabled' : 'messagehub-pill-disabled');
-		pill.textContent = installed ? tr('yes_lower', 'yes') : tr('no_lower', 'no');
-		return pill;
+		const installed = !!(row && row.installed);
+		return modularGridModule.createStatusPill(installed ? tr('yes_lower', 'yes') : tr('no_lower', 'no'), installed ? 'active' : 'inactive');
 	}
 
 	function renderName(value) {
@@ -273,7 +259,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	}
 
 	const modularGridModule = await import(new URL(MODULAR_GRID_URL, document.baseURI).href);
-	const { ModularGrid, SearchPlugin, FiltersPlugin, HeaderMenuPlugin, InfoPlugin, InfiniteScrollPlugin, ResetPlugin, SessionStoragePlugin } = modularGridModule;
+	const { ModularGrid, SearchPlugin, FiltersPlugin, HeaderMenuPlugin, InfoPlugin, ActionStatusPlugin, InfiniteScrollPlugin, ResetPlugin, SessionStoragePlugin } = modularGridModule;
 	const providerAdapter = {
 		async load(request) {
 			const rows = filterProviders(request);
@@ -290,7 +276,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	const layout = { type: 'stack', children: [
 		{ type: 'zone', key: 'topLine1', className: 'messagehub-panel messagehub-panel--main' },
 		{ type: 'zone', key: 'topLine2', className: 'messagehub-panel messagehub-panel--filters' },
-		{ type: 'view', key: 'main', className: 'messagehub-main' },
+		{ type: 'view', key: 'main', className: 'messagehub-main mg-admin-table-view' },
 		{ type: 'zone', key: 'statusZone', className: 'messagehub-panel messagehub-panel--status' }
 	] };
 	grid = new ModularGrid('#message-type-sync-grid', {
@@ -306,7 +292,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		},
 		pageSize: BATCH_SIZE,
 		strings: GRID_STRINGS,
-		plugins: [createSyncActionsPlugin(), SearchPlugin, FiltersPlugin, HeaderMenuPlugin, InfoPlugin, ResetPlugin, SessionStoragePlugin, InfiniteScrollPlugin],
+		plugins: [createSyncActionsPlugin(), SearchPlugin, FiltersPlugin, HeaderMenuPlugin, InfoPlugin, ActionStatusPlugin, ResetPlugin, SessionStoragePlugin, InfiniteScrollPlugin],
 		pluginOptions: {
 			search: { zone: 'topLine1', order: 10, label: tr('search', 'Search'), placeholder: tr('sync_search_placeholder', 'Search name, label or template') },
 			filters: { zone: 'topLine2', order: 10, stateKey: 'filters', showClearButton: true, clearLabel: tr('clear_filters', 'Clear filters'), fields: [
@@ -314,7 +300,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 			] },
 			reset: { zone: 'topLine1', order: 30, label: tr('reset', 'Reset'), sections: ['query', 'filters', 'columns'] },
 			sessionStorage: { key: 'message-type-sync-grid', sections: ['query', 'filters', 'columns'] },
-			info: { zone: 'statusZone', order: 10, displayMode: 'loaded' },
+			info: { zone: 'statusZone', order: 10, displayMode: 'loaded' }, actionStatus: { zone: 'statusZone', element: document.querySelector('.message-type-sync-result'), announce: false },
 			infiniteScroll: { threshold: 180, pageSize: BATCH_SIZE, containerSelector: '.mg-table-scroll' }
 		},
 		columns: [

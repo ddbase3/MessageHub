@@ -17,21 +17,15 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 <link rel="stylesheet" href="<?php echo htmlspecialchars($modularGridCssUrl, ENT_QUOTES); ?>" />
 <link rel="stylesheet" href="<?php echo htmlspecialchars($modularDialogCssUrl, ENT_QUOTES); ?>" />
 <style>
+	.messagehub-main { --mg-table-max-height: 580px; --mg-table-max-height-narrow: 580px; }
+
 
 	.messagehub-shell { max-width: 1700px; }
 	.messagehub-shell h1 { margin: 0 0 8px 0; font-size: 24px; line-height: 1.2; font-weight: 600; }
 	.messagehub-shell p { margin: 0 0 12px 0; color: #555; max-width: 1200px; line-height: 1.45; }
-	.messagehub-grid .messagehub-panel { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px; min-width: 0; width: 100%; padding: 8px 10px; border: 1px solid #e2e2e2; border-radius: 8px; background: #fff; overflow-x: auto; }
-	.messagehub-grid .messagehub-panel--filters { align-items: center; flex-wrap: nowrap; overflow-x: auto; }
-	.messagehub-grid .messagehub-panel > * { flex: 0 0 auto; }
-	.messagehub-main { border: 1px solid #e2e2e2; border-radius: 8px; background: #fff; padding: 4px 0; }
-	.messagehub-grid .mg-control-group { flex-direction: row; align-items: center; gap: 6px; min-width: auto; }
-	.messagehub-grid .mg-label { white-space: nowrap; color: #666; font-size: 12px; }
-	.messagehub-grid .mg-inline-buttons, .messagehub-grid .mg-filters { display: inline-flex; align-items: center; flex-wrap: nowrap; gap: 8px; }
 	.messagehub-grid .mg-input, .messagehub-grid .mg-select, .messagehub-grid .mg-button { min-height: 28px; font-size: 13px; }
 	.messagehub-grid input[type="search"].mg-input { width: 340px; }
 	.messagehub-grid .mg-select { width: auto; min-width: 140px; }
-	.messagehub-grid .mg-table-scroll { height: 580px; overflow: auto; padding-bottom: 4px; }
 	.messagehub-grid .mg-table thead th { position: sticky; top: 0; z-index: 12; background: #fff; }
 	.messagehub-grid .mg-table th, .messagehub-grid .mg-table td { padding: 6px 8px; font-size: 13px; vertical-align: top; }
 	.messagehub-top-actions { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
@@ -41,16 +35,14 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	.messagehub-button-primary:hover { background: #284f7c; }
 	.messagehub-button-danger { border-color: #c8a2a2; color: #8a1f1f; }
 	.messagehub-button-danger:hover { background: #fff0f0; }
-	.messagehub-output { margin-top: 12px; padding: 8px 10px; border: 1px solid #e2e2e2; border-radius: 8px; background: #fff; color: #555; font-size: 13px; }
-	.messagehub-output strong { color: #222; }
 	.messagehub-cell-stack { display: grid; gap: 2px; min-width: 0; }
 	.messagehub-cell-main { font-weight: 600; color: #222; min-width: 0; overflow-wrap: anywhere; }
 	.messagehub-cell-sub { font-size: 12px; color: #666; min-width: 0; overflow-wrap: anywhere; }
 	.messagehub-value { margin: 0; max-height: 120px; overflow: auto; color: #333; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
-	.messagehub-pill { display: inline-flex; align-items: center; padding: 1px 6px; border: 1px solid #d6d6d6; border-radius: 999px; background: #fafafa; font-size: 11px; line-height: 1.35; color: #444; white-space: nowrap; }
-	.messagehub-pill-sent, .messagehub-pill-enabled { background: #eef7ee; border-color: #bddfbd; color: #226622; }
-	.messagehub-pill-failed, .messagehub-pill-disabled { background: #fff0f0; border-color: #e4b9b9; color: #8a1f1f; }
-	.messagehub-pill-processing { background: #edf6ff; border-color: #c3dff5; color: #284f7c; }
+
+
+
+
 
 	.messagehub-dialog-surface { width: min(920px, 100%); max-height: min(780px, 100%); }
 	.messagehub-dialog-surface .md-shell-body { display: grid; gap: 12px; }
@@ -73,7 +65,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	<p><?php echo $e($t('lead', 'Message templates define stable message types, labels, descriptions and optional default transports.')); ?></p>
 	<div class="messagehub-grid">
 		<div id="messagehub-template-grid"></div>
-		<div id="messagehub-template-output" class="messagehub-output"></div>
+		<div id="messagehub-template-output" class="messagehub-output mg-action-status" role="status"></div>
 	</div>
 </div>
 
@@ -365,10 +357,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 
 	function renderState(value, row) {
 		const enabled = rowEnabledValue(row) === '1';
-		const pill = document.createElement('span');
-		pill.className = 'messagehub-pill ' + (enabled ? 'messagehub-pill-enabled' : 'messagehub-pill-disabled');
-		pill.textContent = enabled ? tr('enabled', 'Enabled') : tr('disabled', 'Disabled');
-		return pill;
+		return modularGridModule.createStatusPill(enabled ? tr('enabled', 'Enabled') : tr('disabled', 'Disabled'), enabled ? 'enabled' : 'disabled');
 	}
 
 	function createTemplateActionsPlugin() {
@@ -399,11 +388,11 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		editorInitializationError = tr('editor_failed', 'Message template editor failed: {error}', { error: getText(error && error.message, String(error)) });
 	}
 
-	const { AjaxAdapter, ModularGrid, SearchPlugin, FiltersPlugin, HeaderMenuPlugin, InfoPlugin, InfiniteScrollPlugin, RowActionsPlugin, ResetPlugin, SessionStoragePlugin } = modularGridModule;
+	const { AjaxAdapter, ModularGrid, SearchPlugin, FiltersPlugin, HeaderMenuPlugin, InfoPlugin, ActionStatusPlugin, InfiniteScrollPlugin, RowActionsPlugin, ResetPlugin, SessionStoragePlugin } = modularGridModule;
 	const layout = { type: 'stack', children: [
 		{ type: 'zone', key: 'topLine1', className: 'messagehub-panel messagehub-panel--main' },
 		{ type: 'zone', key: 'topLine2', className: 'messagehub-panel messagehub-panel--filters' },
-		{ type: 'view', key: 'main', className: 'messagehub-main' },
+		{ type: 'view', key: 'main', className: 'messagehub-main mg-admin-table-view' },
 		{ type: 'zone', key: 'statusZone', className: 'messagehub-panel messagehub-panel--status' }
 	] };
 	const adapter = new AjaxAdapter({ url: ENDPOINT_URL, method: 'POST', rowsPath: 'data', totalPath: 'total', mapRequest(request) {
@@ -422,7 +411,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		features: { paging: false },
 		strings: GRID_STRINGS,
 		pageSize: BATCH_SIZE,
-		plugins: [createTemplateActionsPlugin(), SearchPlugin, FiltersPlugin, HeaderMenuPlugin, InfoPlugin, InfiniteScrollPlugin, RowActionsPlugin, ResetPlugin, SessionStoragePlugin],
+		plugins: [createTemplateActionsPlugin(), SearchPlugin, FiltersPlugin, HeaderMenuPlugin, InfoPlugin, ActionStatusPlugin, InfiniteScrollPlugin, RowActionsPlugin, ResetPlugin, SessionStoragePlugin],
 		pluginOptions: {
 			search: { zone: 'topLine1', order: 10, label: tr('search', 'Search'), placeholder: tr('template_search_placeholder', 'Search message type ID, label or description') },
 			filters: { zone: 'topLine2', order: 10, stateKey: 'filters', showClearButton: true, clearLabel: tr('clear_filters', 'Clear filters'), fields: [
@@ -433,7 +422,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 			] },
 			reset: { zone: 'topLine1', order: 30, label: tr('reset', 'Reset'), sections: ['query', 'filters', 'columns'] },
 			sessionStorage: { key: 'messagehub-template-grid', sections: ['query', 'filters', 'columns'] },
-			info: { zone: 'statusZone', order: 10, displayMode: 'loaded' },
+			info: { zone: 'statusZone', order: 10, displayMode: 'loaded' }, actionStatus: { zone: 'statusZone', element: document.querySelector('#messagehub-template-output') },
 			infiniteScroll: {
 				threshold: 180,
 				pageSize: BATCH_SIZE,
