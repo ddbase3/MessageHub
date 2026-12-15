@@ -2118,3 +2118,7 @@ The corresponding MessageHub display checks its feature for both HTML and
 JSON requests. This does not replace native operation permissions or request
 validation. Project-specific demo settings must be contributed by the plugin
 which actually owns the demo, not by MessageHub.
+
+## Administration grid conventions
+
+The message-type synchronization list uses the shared neutral manual Reload control and a leading record icon. Reload only retrieves provider summaries; Sync all and Sync remain distinct existing domain actions.

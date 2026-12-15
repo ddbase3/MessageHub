@@ -459,3 +459,7 @@ ModularGrid filter and language-selector captions are integrated into the existi
 ### Grid data presentation
 
 The grid category and status indicators now use the shared local ModularGrid presentation functions. Existing records and technical values are unchanged; no new network requests, storage or recipients are introduced.
+
+## Administration grid presentation
+
+The manual Reload caption, control and identity icon do not change provider synchronization, recipients, storage or authorization. Reload still retrieves provider summaries only.

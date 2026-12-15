@@ -26,7 +26,6 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	.messagehub-grid .mg-select { width: auto; min-width: 140px; }
 	.messagehub-grid .mg-table thead th { position: sticky; top: 0; z-index: 12; background: #fff; }
 	.messagehub-grid .mg-table th, .messagehub-grid .mg-table td { padding: 6px 8px; font-size: 13px; vertical-align: top; }
-	.messagehub-top-actions { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 	.messagehub-button { appearance: none; border: 1px solid #cfcfcf; border-radius: 4px; background: #fff; color: #222; cursor: pointer; font: inherit; font-size: 13px; line-height: 1.3; min-height: 28px; padding: 4px 10px; white-space: nowrap; }
 	.messagehub-button:hover { background: #f5f5f5; }
 	.messagehub-button-primary { background: #2f5d91; border-color: #2f5d91; color: #fff; }
@@ -115,40 +114,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	}
 
 	async function refreshGrid() {
-		if(!grid) {
-			return;
-		}
-
-		const commands = ['reload', 'refresh', 'reloadData', 'refreshData'];
-
-		if(typeof grid.execute === 'function') {
-			for(const commandName of commands) {
-				try {
-					const result = grid.execute(commandName);
-
-					if(result && typeof result.then === 'function') {
-						await result;
-					}
-
-					return;
-				}
-				catch(error) {}
-			}
-		}
-
-		for(const methodName of commands) {
-			if(typeof grid[methodName] === 'function') {
-				const result = grid[methodName]();
-
-				if(result && typeof result.then === 'function') {
-					await result;
-				}
-
-				return;
-			}
-		}
-
-		window.location.reload();
+		if (grid) await grid.reload({ page: 1 });
 	}
 
 	function filterProviders(request) {
@@ -203,11 +169,11 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 			name: 'messageTypeSyncActions',
 			layoutContributions() {
 				return [{
-					zone: 'topLine1',
+					zone: 'toolbar',
 					order: 5,
 					render() {
 						const wrapper = document.createElement('div');
-						wrapper.className = 'messagehub-top-actions';
+						wrapper.className = 'mg-inline-buttons';
 
 						const languageGroup = document.createElement('label');
 						languageGroup.className = 'mg-control-group';
@@ -227,12 +193,10 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 						const syncAllButton = createButton('messagehub-button messagehub-button-primary', tr('sync_all_providers', 'Sync all providers'));
 						syncAllButton.addEventListener('click', () => { void syncAll(); });
 
-						const refreshButton = createButton('messagehub-button', tr('refresh_list', 'Refresh list'));
+						const refreshButton = createButton('mg-button', I18N.refresh_list);
 						refreshButton.addEventListener('click', () => { void reloadProviders(); });
 
-						wrapper.appendChild(languageGroup);
-						wrapper.appendChild(syncAllButton);
-						wrapper.appendChild(refreshButton);
+						wrapper.append(modularGridModule.addControlIcon(refreshButton, 'arrow-clockwise'), languageGroup, syncAllButton);
 
 						return wrapper;
 					}
@@ -274,10 +238,10 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		}
 	};
 	const layout = { type: 'stack', children: [
-		{ type: 'zone', key: 'topLine1', className: 'messagehub-panel messagehub-panel--main' },
-		{ type: 'zone', key: 'topLine2', className: 'messagehub-panel messagehub-panel--filters' },
+		{ type: 'zone', key: 'toolbar', className: 'messagehub-panel messagehub-panel--main' },
+		{ type: 'zone', key: 'filters', className: 'messagehub-panel messagehub-panel--filters' },
 		{ type: 'view', key: 'main', className: 'messagehub-main mg-admin-table-view' },
-		{ type: 'zone', key: 'statusZone', className: 'messagehub-panel messagehub-panel--status' }
+		{ type: 'zone', key: 'footerInfo', className: 'messagehub-panel messagehub-panel--status' }
 	] };
 	grid = new ModularGrid('#message-type-sync-grid', {
 		layout,
@@ -294,17 +258,17 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		strings: GRID_STRINGS,
 		plugins: [createSyncActionsPlugin(), SearchPlugin, FiltersPlugin, HeaderMenuPlugin, InfoPlugin, ActionStatusPlugin, ResetPlugin, SessionStoragePlugin, InfiniteScrollPlugin],
 		pluginOptions: {
-			search: { zone: 'topLine1', order: 10, label: tr('search', 'Search'), placeholder: tr('sync_search_placeholder', 'Search name, label or template') },
-			filters: { zone: 'topLine2', order: 10, stateKey: 'filters', showClearButton: true, clearLabel: tr('clear_filters', 'Clear filters'), fields: [
+			search: { zone: 'toolbar', order: 10, label: tr('search', 'Search'), placeholder: tr('sync_search_placeholder', 'Search name, label or template') },
+			filters: { zone: 'filters', order: 10, stateKey: 'filters', showClearButton: true, clearLabel: tr('clear_filters', 'Clear filters'), fields: [
 				{ key: 'installed', label: tr('installed', 'Installed'), type: 'select', options: [{ value: '', label: tr('all_providers', 'All providers') }, { value: '1', label: tr('installed', 'Installed') }, { value: '0', label: tr('not_installed', 'Not installed') }] }
 			] },
-			reset: { zone: 'topLine1', order: 30, label: tr('reset', 'Reset'), sections: ['query', 'filters', 'columns'] },
+			reset: { zone: 'toolbar', order: 30, label: tr('reset', 'Reset'), sections: ['query', 'filters', 'columns'] },
 			sessionStorage: { key: 'message-type-sync-grid', sections: ['query', 'filters', 'columns'] },
-			info: { zone: 'statusZone', order: 10, displayMode: 'loaded' }, actionStatus: { zone: 'statusZone', element: document.querySelector('.message-type-sync-result'), announce: false },
+			info: { zone: 'footerInfo', order: 10, displayMode: 'loaded' }, actionStatus: { zone: 'footerInfo', element: document.querySelector('.message-type-sync-result'), announce: false },
 			infiniteScroll: { threshold: 180, pageSize: BATCH_SIZE, containerSelector: '.mg-table-scroll' }
 		},
 		columns: [
-			{ key: 'name', label: tr('name', 'Name'), width: 320, render: renderName },
+			{ key: 'name', label: tr('name', 'Name'), width: 320, render(value) { const code = document.createElement('code'); code.appendChild(modularGridModule.createCellLabel(getText(value, ''), { icon: 'file-earmark-text' })); return code; } },
 			{ key: 'label', label: tr('label', 'Label'), width: 320 },
 			{ key: 'installed', label: tr('installed', 'Installed'), width: 120, render: renderInstalled },
 			{ key: 'template_id', label: tr('template_id', 'Template ID'), width: 260, render: renderName },
