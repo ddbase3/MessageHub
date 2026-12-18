@@ -30,6 +30,8 @@ use Base3\MessagingFoundation\Api\IMessageQueueRepository;
 use Base3\MessagingFoundation\Api\IMessageQueueService;
 use Base3\MessagingFoundation\Api\IMessageRenderer;
 use Base3\MessagingFoundation\Api\IUnreadMessageCount;
+use Base3\MessagingFoundation\Api\IMessageUserDataService;
+use Base3\MessageHub\Service\MessageUserDataService;
 use Base3\MessagingFoundation\Api\IMessageService;
 use Base3\MessagingFoundation\Api\IMessageTemplateRepository;
 use Base3\MessagingFoundation\Api\IMessageTransportRegistry;
@@ -102,6 +104,10 @@ final class MessageHubPlugin implements IPlugin {
 				$c->get(IDatabase::class), $c->get(NotificationPreferences::class)
 			), IContainer::SHARED | IContainer::NOOVERWRITE)
 			->set(IUnreadMessageCount::class, DatabaseMessageInbox::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
+			->set(IMessageUserDataService::class, fn($c) => new MessageUserDataService(
+				$c->get(IDatabase::class), $c->get(NotificationPreferences::class), $c->get(DatabaseMessageInbox::class),
+				$c->get(IMessageDeliveryRepository::class), $c->get(IMessageQueueRepository::class)
+			), IContainer::SHARED | IContainer::NOOVERWRITE)
 			->set(MessageDeliveryService::class, fn($c) => new MessageDeliveryService(
 				$c->get(NotificationPreferences::class),
 				$c->get(IClassMap::class),

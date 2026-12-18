@@ -42,30 +42,29 @@ final class NotificationPreferences {
 		$authority = $this->authorization->getDefaultAuthority();
 		return $this->authorization->decide(new AuthorizationRequest($authority,
 			Permission::for('feature', $feature), subject: $recipient === null ? null :
-			new SubjectReference($authority, 'user', (string)$recipient->userid)))->isAllowed();
+			new SubjectReference($authority, 'user', (string)$recipient->id)))->isAllowed();
+	}
+
+	/** Stable within the host authority for the entire account lifetime. */
+	public function ownerKey(string $id): string {
+		$authority = $this->authorization->getDefaultAuthority();
+		if (trim($authority) === '' || trim($id) === '' || $id === 'internal') {
+			throw new RuntimeException('Invalid user identity.');
+		}
+		return hash('sha256', json_encode([$authority, $id], JSON_THROW_ON_ERROR));
 	}
 
 	public function owner(User $user): string {
-		if (trim((string)$user->id) === '' || trim((string)$user->userid) === '' || $user->userid === 'internal') {
-			throw new RuntimeException('Invalid user identity.');
-		}
-		return hash('sha256', json_encode([$this->authorization->getDefaultAuthority(), (string)$user->id,
-			(string)$user->userid], JSON_THROW_ON_ERROR));
+		return $this->ownerKey((string)$user->id);
 	}
 
-	public function recipient(string $id, string $login): User {
-		if ($login === '' || $id === '' || $login === 'internal') {
-			throw new RuntimeException('Missing recipient identity.');
-		}
+	public function recipient(string $id): User {
+		$this->ownerKey($id);
 		$user = $this->users->getUserById($id);
-		if (!$user || (string)$user->id !== $id || (string)$user->userid !== $login) {
+		if (!$user instanceof User || (string)$user->id !== $id) {
 			throw new RuntimeException('Unverified recipient.');
 		}
 		return $user;
-	}
-
-	private function key(User $user, MessageTemplate $template): string {
-		return hash('sha256', $this->owner($user) . '/' . $template->getId());
 	}
 
 	private function options(User $user, MessageTemplate $template): array {
@@ -92,8 +91,7 @@ final class NotificationPreferences {
 			} elseif (in_array($kind, ['phone', 'chat'], true)) {
 				$entries = json_decode((string)($settings['verified_destinations'] ?? ''), true);
 				$entry = $entries[(string)$user->id] ?? null;
-				if (is_array($entry) && ($entry['login'] ?? null) === (string)$user->userid
-					&& is_string($entry['address'] ?? null)
+				if (is_array($entry) && is_string($entry['address'] ?? null)
 					&& preg_match($kind === 'phone' ? '/^\+[1-9][0-9]{6,14}$/D' : '/^[1-9][0-9]{0,18}$/D', $entry['address'])) {
 					$address = $entry['address'];
 				}
@@ -103,7 +101,7 @@ final class NotificationPreferences {
 				if ($kind === 'email') $mailChannels[] = $name;
 			}
 		}
-		$record = $this->settings->get(self::GROUP, $this->key($user, $template), []);
+		$record = $this->settings->get(self::GROUP, $this->owner($user), [])['templates'][$template->getId()] ?? [];
 		$selected = $record['channels'] ?? $defaults;
 		if (!is_array($selected)) {
 			throw new RuntimeException('Invalid personal selection.');
@@ -133,9 +131,10 @@ final class NotificationPreferences {
 		if (!$template || !$template->isEnabled() || $template->getScopeType() !== 'global') {
 			throw new RuntimeException('Unavailable message type.');
 		}
-		$key = $this->key($user, $template);
+		$key = $this->owner($user);
+		$account = $this->settings->get(self::GROUP, $key, []);
 		if ($selection === null) {
-			$this->settings->remove(self::GROUP, $key);
+			unset($account['templates'][$id]);
 		} else {
 			$options = $this->options($user, $template);
 			foreach ($selection as $name) {
@@ -146,8 +145,31 @@ final class NotificationPreferences {
 			if (count(array_intersect($options['mail'], $selection)) > 1) {
 				throw new RuntimeException('Choose only one email provider.');
 			}
-			$this->settings->set(self::GROUP, $key, ['channels' => array_values(array_unique($selection))]);
+			$account['templates'][$id] = ['channels' => array_values(array_unique($selection))];
 		}
+		if (empty($account['templates'])) {
+			$this->settings->remove(self::GROUP, $key);
+		} else {
+			$this->settings->set(self::GROUP, $key, $account);
+		}
+		$this->settings->save();
+	}
+
+	/** Remove all choices and verified destinations, including disabled transports and removed templates. */
+	public function eraseUser(string $id): void {
+		$key = $this->ownerKey($id);
+		$updates = [];
+		foreach ($this->settings->getGroup('messaging_transports') as $name => $settings) {
+			if (!isset($settings['verified_destinations']) || $settings['verified_destinations'] === '') continue;
+			$entries = json_decode((string)$settings['verified_destinations'], true, 512, JSON_THROW_ON_ERROR);
+			if (!is_array($entries)) throw new RuntimeException('Invalid verified destinations.');
+			if (!array_key_exists($id, $entries)) continue;
+			unset($entries[$id]);
+			$settings['verified_destinations'] = json_encode((object)$entries, JSON_THROW_ON_ERROR);
+			$updates[$name] = $settings;
+		}
+		$this->settings->remove(self::GROUP, $key);
+		foreach ($updates as $name => $settings) $this->settings->set('messaging_transports', $name, $settings);
 		$this->settings->save();
 	}
 
@@ -166,7 +188,8 @@ final class NotificationPreferences {
 		$metadata = $message->getMetadata();
 		if (!isset($metadata['notification_user'])) return $transport !== 'inapp';
 		$identity = $metadata['notification_user'];
-		$user = $this->recipient($identity['id'], $identity['login']);
+		if (!is_array($identity) || !is_string($identity['id'] ?? null) || !is_string($identity['owner'] ?? null)) return false;
+		$user = $this->recipient($identity['id']);
 		$recipients = $message->getRecipients();
 		return hash_equals($this->owner($user), $identity['owner']) && count($recipients) === 1
 			&& ($this->destinations($user, $message, false)[$transport] ?? null) === $recipients[0]->getAddress();

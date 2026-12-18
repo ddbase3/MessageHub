@@ -101,6 +101,13 @@ final class DatabaseMessageDeliveryRepository implements IMessageDeliveryReposit
 		];
 	}
 
+	public function eraseForOwner(string $ownerKey): void {
+		$this->ensureStorage();
+		$ids = $this->database->listQuery("SELECT id FROM base3_messaging_deliveries WHERE JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.notification_user.owner'))=" . $this->quote($ownerKey));
+		if ($this->database->isError()) throw new \RuntimeException('Cannot find personal deliveries.');
+		$this->deleteIds($ids);
+	}
+
 	public function cleanup(int $retentionDays): int {
 		$this->ensureStorage();
 		if($retentionDays <= 0) {
@@ -108,12 +115,20 @@ final class DatabaseMessageDeliveryRepository implements IMessageDeliveryReposit
 		}
 		$cutoff = date('Y-m-d H:i:s', time() - ($retentionDays * 86400));
 		$ids = $this->database->listQuery('SELECT id FROM base3_messaging_deliveries WHERE created_at < ' . $this->quote($cutoff));
+		if ($this->database->isError()) throw new \RuntimeException('Cannot find expired deliveries.');
+		return $this->deleteIds($ids);
+	}
+
+	private function deleteIds(array $ids): int {
 		$count = 0;
 		foreach($ids as $id) {
 			$id = (string)$id;
 			$this->database->nonQuery('DELETE FROM base3_messaging_recipients WHERE delivery_id=' . $this->quote($id));
+			if ($this->database->isError()) throw new \RuntimeException('Delivery erasure failed.');
 			$this->database->nonQuery('DELETE FROM base3_messaging_attachments WHERE delivery_id=' . $this->quote($id));
+			if ($this->database->isError()) throw new \RuntimeException('Delivery erasure failed.');
 			$this->database->nonQuery('DELETE FROM base3_messaging_deliveries WHERE id=' . $this->quote($id) . ' LIMIT 1');
+			if ($this->database->isError()) throw new \RuntimeException('Delivery erasure failed.');
 			$count++;
 		}
 		return $count;

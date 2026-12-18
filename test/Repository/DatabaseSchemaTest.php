@@ -23,6 +23,19 @@ use PHPUnit\Framework\TestCase;
 
 final class DatabaseSchemaTest extends TestCase {
 
+	public function testAccountIdentityIsTheNextActiveMigration(): void {
+		$queue = new \Base3\MessageHub\Repository\DatabaseMessageQueueRepository($this->createStub(IDatabase::class),
+			$this->createStub(\Base3\MessagingFoundation\Api\IMessageIdGenerator::class));
+		$provider = new \Base3\MessageHub\Migration\MessageHubMigrationProvider($queue);
+		self::assertTrue($provider->isActive());
+		self::assertSame([
+			MessageHubOperationalTables::class,
+			\Base3\MessageHub\Migration\MessageHubTemplateImport::class,
+			\Base3\MessageHub\Migration\MessageHubInbox::class,
+			\Base3\MessageHub\Migration\MessageHubAccountIdentity::class
+		], $provider->getMigrations());
+	}
+
 	public function testCreatesAllTablesOnlyOnceWithoutSeedingConfiguration(): void {
 		$queries = [];
 		$database = $this->createMock(IDatabase::class);

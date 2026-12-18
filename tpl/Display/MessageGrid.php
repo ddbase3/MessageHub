@@ -166,7 +166,8 @@ $json = static fn($value): string => json_encode($value, JSON_HEX_TAG | JSON_HEX
 		const rowActions = inbox ? [
 			{ key: 'open', label: labels.show_detail, onClick: ({row}) => change('open', row.id) },
 			...['read', 'unread', 'archive', 'restore'].map(key => ({
-				key, label: labels[key], onClick: ({row}) => change(key, row.id),
+				key, icon: { read: 'check-lg', unread: 'eye-slash', archive: 'folder', restore: 'arrow-counterclockwise' }[key],
+				label: labels[key], onClick: ({row}) => change(key, row.id),
 				isVisible: ({row}) => ({ read: !row.read_at, unread: !!row.read_at, archive: !Number(row.archived), restore: !!Number(row.archived) })[key]
 			})),
 			{ key: 'delete', label: labels.delete, onClick: ({row}) => show(labels.delete, node('p', row.subject),
@@ -290,6 +291,8 @@ $json = static fn($value): string => json_encode($value, JSON_HEX_TAG | JSON_HEX
 				{ key: 'read_at', label: labels.status, width: 145, render: value => mg.createStatusPill(value ? labels.read : labels.unread, value ? 'disabled' : 'enabled') }
 			] : personal ? [
 				{ key: 'label', label: labels.type, width: 290, render: value => mg.createCellLabel(value, { icon: 'gear' }) },
+				{ key: 'channels', label: labels.available_channels, width: 250, render: value => mg.createCellPills(
+					value.length ? value.map(channel) : [labels.no_channels]) },
 				{ key: 'selected', label: labels.channels, width: 300, render: (value, row) => mg.createCellPills(
 					row.custom && !value.length ? [labels.opt_out] :
 						!row.channels.length ? [labels.no_channels] :

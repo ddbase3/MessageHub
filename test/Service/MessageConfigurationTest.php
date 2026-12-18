@@ -33,6 +33,7 @@ final class NoticeDefinition extends AbstractMessageTypeDefinition {
 final class MessageConfigurationTest extends TestCase {
 
 	private array $records = [];
+	private ISettingsStore $store;
 	private int $writes = 0;
 
 	private function configuration(array $overrides = [], int $count = 1): MessageConfiguration {
@@ -41,7 +42,7 @@ final class MessageConfigurationTest extends TestCase {
 			self::assertSame(IMessageTypeDefinition::class, $interface);
 			return array_fill(0, $count, new NoticeDefinition());
 		});
-		$store = $this->createStub(ISettingsStore::class);
+		$store = $this->store = $this->createStub(ISettingsStore::class);
 		$store->method('getGroup')->willReturnCallback(fn($group) => $this->records[$group] ?? []);
 		$store->method('get')->willReturnCallback(fn($group, $id) => $this->records[$group][$id] ?? []);
 		$store->method('set')->willReturnCallback(function($group, $id, $value) {
@@ -219,5 +220,60 @@ final class MessageConfigurationTest extends TestCase {
 		self::assertFalse(json_decode($display->getOutput('json'), true)['ok']);
 		self::assertSame('', $display->getOutput('json'));
 		http_response_code(200);
+	}
+
+	public function testTransportActivationAndTemplatePolicyReachTheAccount(): void {
+		$configuration = $this->configuration();
+		$templates = new SettingsMessageTemplateRepository($configuration);
+		$request = $this->createStub(\Base3\CoreFoundation\Api\IRequest::class);
+		$view = $this->createStub(\Base3\CoreFoundation\Api\IMvcView::class);
+		$assets = $this->createStub(\Base3\CoreFoundation\Api\IAssetResolver::class);
+		$links = $this->createStub(\Base3\CoreFoundation\LinkTarget\Api\ILinkTargetService::class);
+		$auth = $this->createStub(\Base3\CoreFoundation\Authorization\Api\IAuthorizationService::class);
+		$auth->method('getDefaultAuthority')->willReturn('test-authority');
+		$auth->method('decide')->willReturn(\Base3\CoreFoundation\Authorization\Dto\AuthorizationDecision::allow());
+		$user = \Base3\CoreFoundation\Usermanager\User::fromArray(['id' => 42, 'userid' => 'alice', 'email' => 'alice@example.org']);
+		$users = $this->createStub(\Base3\CoreFoundation\Usermanager\Api\IUsermanager::class);
+		$users->method('getUser')->willReturn($user);
+		$map = $this->createStub(IClassMap::class);
+		$resolver = $this->createStub(\Base3\CoreFoundation\ConfigValue\Api\IConfigValueResolver::class);
+		$logger = $this->createStub(\Base3\CoreFoundation\Logger\Api\ILogger::class);
+		$registry = new \Base3\MessageHub\Service\MessageTransportRegistry($map, $this->store);
+		$prefs = new \Base3\MessageHub\Service\NotificationPreferences($users, $auth, $this->store, $templates, $registry);
+		$inbox = new \Base3\MessageHub\Repository\DatabaseMessageInbox(
+			$this->createStub(\Base3\CoreFoundation\Database\Api\IDatabase::class), $prefs);
+		$map->method('getInstancesByInterface')->willReturn([
+			new \Base3\MessageHub\Transport\SmtpMessageTransport($resolver, $logger),
+			new \Base3\MessageHub\Transport\InAppMessageTransport($resolver, $logger,
+				$this->createStub(\Base3\CoreFoundation\Translation\Api\ITranslation::class), $inbox)
+		]);
+		$admin = new \Base3\MessageHub\Display\MessageTransportAdminDisplay(
+			$request, $view, $assets, $links, $registry, $this->store, $auth);
+		$editor = new \Base3\MessageHub\Display\MessageTemplateAdminDisplay(
+			$request, $view, $assets, $links, $templates, new \Base3\MessageHub\Service\MessageIdGenerator(), $registry, $auth);
+		$request->method('getJsonBody')->willReturn(
+			['mode' => 'set-enabled', 'name' => 'inapp', 'enabled' => true],
+			['mode' => 'set-enabled', 'name' => 'smtp', 'enabled' => true],
+			['mode' => 'save', 'id' => 'notice', 'label' => 'Notice', 'description' => 'Demo', 'enabled' => '1',
+				'default_transport' => 'smtp', 'allowed_transports' => ['smtp','inapp'], 'default_transports' => ['inapp']],
+			['mode' => 'page'],
+			['mode' => 'set-enabled', 'name' => 'smtp', 'enabled' => false]
+		);
+		self::assertSame([], $prefs->rows()[0]['channels']);
+		foreach ([$admin, $admin, $editor] as $display) {
+			$response = json_decode($display->getOutput('json'), true);
+			self::assertTrue($response['ok'], $response['error'] ?? '');
+		}
+		$row = json_decode($editor->getOutput('json'), true)['data'][0];
+		self::assertSame('smtp', $row['default_transport']);
+		self::assertSame(['inapp'], $row['default_transports']);
+		self::assertSame(['smtp','inapp'], $prefs->rows()[0]['channels']);
+		self::assertSame(['inapp'], $prefs->rows()[0]['selected']);
+		$prefs->save('notice', ['smtp','inapp']);
+		self::assertSame(['smtp','inapp'], $prefs->rows()[0]['selected']);
+		self::assertTrue(json_decode($admin->getOutput('json'), true)['ok']);
+		self::assertSame(['inapp'], $prefs->rows()[0]['channels']);
+		$prefs->save('notice', null);
+		self::assertSame(['inapp'], $prefs->rows()[0]['selected']);
 	}
 }

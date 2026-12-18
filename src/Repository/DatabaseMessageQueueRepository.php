@@ -37,6 +37,12 @@ final class DatabaseMessageQueueRepository implements IMessageQueueRepository {
 		$this->serializer = new MessageSerializer();
 	}
 
+	public function eraseForOwner(string $ownerKey): void {
+		$this->ensureStorage();
+		$this->database->nonQuery("DELETE FROM base3_messaging_queue WHERE JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.notification_user.owner'))=" . $this->quote($ownerKey));
+		if ($this->database->isError()) throw new \RuntimeException('Personal queue erasure failed.');
+	}
+
 	public function ensureStorage(): void {
 		$this->database->connect();
 	}

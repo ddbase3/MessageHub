@@ -71,6 +71,12 @@ def test_message_type_tab():
 			page.locator('tbody .mg-row-actions-trigger').first.click()
 			page.locator('.mg-row-action-button:visible').first.click()
 			if mode == 'preferences':
+				page.get_by_label('SMTP',exact=True).check()
+				page.get_by_text('Speichern',exact=True).last.click()
+				page.wait_for_timeout(200)
+				assert posts[-1] == dict(mode='save',id='uid',channels=['inapp','smtp'],csrf='demo'), posts
+				page.locator('tbody .mg-row-actions-trigger').first.click()
+				page.locator('.mg-row-action-button:visible').first.click()
 				page.get_by_label('Messenger',exact=True).uncheck()
 				assert page.get_by_label('Keine Benachrichtigung').is_checked()
 				page.get_by_text('Speichern',exact=True).last.click()
@@ -94,6 +100,18 @@ def test_message_type_tab():
 			assert not enabled.is_checked()
 			enabled.check()
 			if mode == 'template':
+				allow = page.get_by_label('Freigeben Messenger', exact=True)
+				standard = page.get_by_label('Standard Messenger', exact=True)
+				assert standard.is_enabled() and not allow.is_checked()
+				standard.check()
+				assert allow.is_checked()
+				allow.uncheck()
+				assert not standard.is_checked()
+				allow.check()
+				assert standard.is_checked()
+				page.get_by_label('Freigeben SMTP', exact=True).check()
+				assert not page.get_by_label('Standard SMTP', exact=True).is_checked()
+				assert page.locator('.messagehub-channel small').inner_text() == 'Deaktiviert'
 				fields = page.locator('.messagehub-delivery-row > *')
 				assert fields.count() == 2
 				assert abs(fields.first.bounding_box()['height'] - fields.last.bounding_box()['height']) < 2
@@ -111,6 +129,10 @@ def test_message_type_tab():
 			page.get_by_text('Speichern', exact=True).last.click()
 			page.wait_for_timeout(200)
 			assert posts[-1]['enabled'] == '1', posts
+			if mode == 'template':
+				assert posts[-1]['allowed_transports'] == ['smtp', 'inapp']
+				assert posts[-1]['default_transports'] == ['inapp']
+				assert posts[-1]['default_transport'] == 'smtp'
 			if mode == 'variant':
 				assert posts[-1]['fallback'] == '1'
 				page.get_by_text('Variante hinzufügen',exact=True).first.click()
@@ -133,5 +155,80 @@ def test_message_type_tab():
 		assert any(a.get('page') == ['2'] for a in calls)
 		browser.close()
 
+def test_messenger_row_action_icons():
+	# Use the actual TabControl and PHP-rendered Messenger with the same shared
+	# asset pipeline as the other browser regression. Only HTTP data is a fixture.
+	posts, errors = [], []
+	state = {'read_at': None, 'archived': 0}
+	def respond(route):
+		url = urlparse(route.request.url)
+		if url.path == '/':
+			return route.fulfill(content_type='text/html; charset=utf-8', body=render('tab'))
+		if url.path == '/tabs/types':
+			return route.fulfill(content_type='text/html; charset=utf-8', body=render('de', 'inbox'))
+		if url.path == '/tabs/other':
+			return route.fulfill(content_type='text/html; charset=utf-8', body='other')
+		if url.path == '/types.json':
+			if route.request.method == 'POST':
+				data = route.request.post_data_json
+				posts.append(data)
+				if data['mode'] in ('read', 'open'):
+					state['read_at'] = '2026-12-18'
+				elif data['mode'] == 'unread':
+					state['read_at'] = None
+				elif data['mode'] in ('archive', 'restore'):
+					state['archived'] = int(data['mode'] == 'archive')
+				return route.fulfill(json={'ok': True})
+			folder = parse_qs(url.query).get('filters[folder]', [''])[0]
+			visible = bool(state['archived']) == (folder == 'archive')
+			rows = [dict(id='uid', subject='Testcase', type_name='demo', received_at='2026', **state)] if visible else []
+			return route.fulfill(json={'ok': True, 'unread': int(not state['read_at'] and not state['archived']),
+				'total': len(rows), 'data': rows})
+		path = (root / url.path.lstrip('/')).resolve()
+		if path.is_relative_to(root / 'plugin/ClientStack/assets') and path.is_file():
+			return route.fulfill(path=path)
+		return route.abort()
+
+	with sync_playwright() as pw:
+		browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM', '/usr/bin/chromium'), args=['--no-sandbox'])
+		page = browser.new_page()
+		page.set_default_timeout(4000)
+		page.on('pageerror', lambda error: errors.append(str(error)))
+		page.route('https://fixture.invalid/**', respond)
+		page.goto('https://fixture.invalid/')
+
+		def action(label, icon, key):
+			page.locator('tbody .mg-row-actions-trigger').first.click()
+			menu = page.locator('.mg-row-action-button:visible')
+			assert menu.count() == menu.locator('svg.mg-icon[aria-hidden=true]').count()
+			button = menu.filter(has_text=label)
+			expect(button).to_have_count(1)
+			svg = button.locator('svg.mg-icon')
+			expect(svg).to_be_visible()
+			assert svg.evaluate('async (node, name) => { const mg = await import("/plugin/ClientStack/assets/modulargrid/index.js"); return node.outerHTML === mg.createIcon(name).outerHTML; }', icon)
+			with page.expect_response(lambda response: '/types.json?' in response.url and response.request.method == 'GET'):
+				button.click()
+			assert posts[-1] == {'csrf': 'demo', 'mode': key, 'id': 'uid'}
+
+		for _ in range(10):
+			state.update(read_at=None, archived=0)
+			page.locator('a[data-base3-tab-target=types]').first.click()
+			page.get_by_text('Testcase', exact=True).wait_for()
+			action('Gelesen', 'check-lg', 'read')
+			expect(page.locator('tbody').get_by_text('Gelesen', exact=True)).to_be_visible()
+			action('Ungelesen', 'eye-slash', 'unread')
+			expect(page.locator('tbody').get_by_text('Ungelesen', exact=True)).to_be_visible()
+			action('Archivieren', 'folder', 'archive')
+			expect(page.get_by_text('Testcase', exact=True)).to_have_count(0)
+			page.locator('[data-grid] select').filter(has=page.locator('option[value="archive"]')).select_option('archive')
+			page.get_by_text('Testcase', exact=True).wait_for()
+			action('Wiederherstellen', 'arrow-counterclockwise', 'restore')
+			expect(page.get_by_text('Testcase', exact=True)).to_have_count(0)
+			page.locator('a[data-base3-tab-target=other]').first.click()
+			expect(page.locator('[data-grid]')).to_have_count(0)
+		assert not errors, errors
+		browser.close()
+
 if __name__ == '__main__':
 	test_message_type_tab()
+	test_messenger_row_action_icons()

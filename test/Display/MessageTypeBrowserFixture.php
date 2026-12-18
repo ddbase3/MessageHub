@@ -47,7 +47,7 @@ $strings = parse_ini_file($plugin . '/MessageHub/lang/Display/' . $lang . '.ini'
 (new MessageTypeBrowserFixture([
 	'resolve' => static fn($path) => '/' . $path, 'service' => '/types.json',
 	'translations' => array_merge($strings['messagehub_common'], $strings[$section]),
-	'transport_options' => [['value'=>'smtp','personal'=>'email','label'=>'SMTP'],['value'=>'inapp','personal'=>'user','label'=>'Messenger']],
+	'transport_options' => [['value'=>'smtp','active'=>true,'personal'=>'email','label'=>'SMTP'],['value'=>'inapp','active'=>true,'personal'=>'user','label'=>'Messenger'],['value'=>'sendmail','personal'=>'email','active'=>false,'label'=>'Sendmail']],
 	'templateOptions' => [['value'=>'demo','label'=>'Demo'], ['value'=>'other','label'=>'Other']],
 	'languageOptions' => [['value'=>'de','label'=>'Deutsch']], 'selectedLanguage'=>'de',
 	'bodyHtmlEditor' => '<textarea id="messagehub-variant-body-html"></textarea>',

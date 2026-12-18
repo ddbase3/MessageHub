@@ -31,13 +31,14 @@ final class MessageService implements IMessageService {
 		private readonly IMessageTransportRegistry $transportRegistry
 	) {}
 
-	public function notify(Message $message, string $userId, string $login, bool $immediate = false, ?int $notBefore = null): array {
+	public function notify(Message $message, int|string $userId, bool $immediate = false, ?int $notBefore = null): array {
 		if ($message->getRecipients() !== []) throw new \RuntimeException('Personal messages cannot have explicit addresses.');
-		$user = $this->preferences->recipient($userId, $login);
+		$userId = (string)$userId;
+		$user = $this->preferences->recipient($userId);
 		$targets = $this->preferences->destinations($user, $message);
 		if (!$targets) return [];
 		$message = $message->withMetadata(['notification_id' => bin2hex(random_bytes(16)),
-			'notification_user' => ['id' => $userId, 'login' => $login, 'owner' => $this->preferences->owner($user)]]);
+			'notification_user' => ['id' => $userId, 'owner' => $this->preferences->owner($user)]]);
 		$jobs = [];
 		foreach ($targets as $name => $address) {
 			$jobs[$name] = $message->withRecipients([new \Base3\MessagingFoundation\Dto\MessageAddress(

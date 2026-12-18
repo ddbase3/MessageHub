@@ -17,6 +17,6 @@ final class MessageHubMigrationProvider implements IDatabaseMigrationProvider {
 	}
 
 	public function getMigrations(): array {
-		return [MessageHubOperationalTables::class, MessageHubTemplateImport::class, MessageHubInbox::class];
+		return [MessageHubOperationalTables::class, MessageHubTemplateImport::class, MessageHubInbox::class, MessageHubAccountIdentity::class];
 	}
 }

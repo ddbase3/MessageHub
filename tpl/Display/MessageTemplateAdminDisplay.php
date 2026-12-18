@@ -64,7 +64,20 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	.messagehub-delivery-row > label { grid-template-rows: auto 1fr; min-width: 0; }
 	.messagehub-delivery-row textarea { box-sizing: border-box; height: 100%; }
 	.messagehub-delivery-row fieldset label { display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
-	.messagehub-delivery-row fieldset > div { margin-block: 5px; }
+	.messagehub-delivery-row .messagehub-channel {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) repeat(2, minmax(70px, 25%));
+		align-items: center;
+		gap: 5px;
+		padding-block: 5px;
+		border-bottom: 1px solid #ddd;
+		overflow-wrap: anywhere;
+		font-size: 13px;
+	}
+	.messagehub-channel > :is(label, strong) { justify-content: center; text-align: center; cursor: pointer; }
+	.messagehub-channel input[type=checkbox] { margin: 0; width: 18px; height: 18px; cursor: pointer; }
+	.messagehub-channel small { display: block; color: #804000; }
+	.messagehub-channel label { min-height: 28px; }
 </style>
 
 <div class="messagehub-shell">
@@ -111,13 +124,24 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		<div class="messagehub-form-row-inline messagehub-delivery-row">
 			<fieldset>
 				<legend><?= $e($translations['channels']) ?></legend>
-				<p class="messagehub-form-hint"><?= $e($translations['channel_inheritance']) ?> <?= $e($translations['channel_policy']) ?></p>
+				<p class="messagehub-form-hint"><?= $e($translations['channel_inheritance']) ?> <?= $e($translations['channel_guide']) ?></p>
+				<div class="messagehub-channel">
+					<span><?= $e($translations['transport']) ?></span>
+					<strong><?= $e($translations['allow_channel']) ?></strong>
+					<strong><?= $e($translations['default']) ?></strong>
+				</div>
 				<?php foreach ($transportOptions as $option) { if (empty($option['personal'])) continue; ?>
-					<div class="messagehub-form-row-inline">
-						<label><input type="checkbox" data-allow data-kind="<?= $e($option['personal']) ?>" value="<?= $e($option['value']) ?>"> <?= $e($option['label']) ?></label>
-						<label><input type="checkbox" data-default value="<?= $e($option['value']) ?>"> <?= $e($translations['default_transport']) ?></label>
+					<div class="messagehub-channel">
+						<span><?= $e($option['label']) ?>
+							<?php if (empty($option['active'])) { ?><small><?= $e($translations['disabled']) ?></small><?php } ?>
+						</span>
+						<label><input type="checkbox" data-allow data-kind="<?= $e($option['personal']) ?>" value="<?= $e($option['value']) ?>"
+							aria-label="<?= $e($translations['allow_channel'] . ' ' . $option['label']) ?>"></label>
+						<label><input type="checkbox" data-default value="<?= $e($option['value']) ?>"
+							aria-label="<?= $e($translations['default'] . ' ' . $option['label']) ?>"></label>
 					</div>
 				<?php } ?>
+				<p class="messagehub-form-hint"><?= $e($translations['activation_hint']) ?></p>
 			</fieldset>
 			<label class="messagehub-form-row">
 				<span class="messagehub-form-label"><?php echo $e($t('description', 'Description')); ?></span>
@@ -281,7 +305,6 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 					elements.defaultTransport.value = defaults.default_transport;
 					for (const box of elements.root.querySelectorAll('[data-allow]')) {
 						box.checked = defaults.allowed_transports?.includes(box.value) || false;
-						box.onchange();
 						box.closest('div').querySelector('[data-default]').checked = defaults.default_transports?.includes(box.value) || false;
 					}
 					elements.enabled.checked = !!defaults.enabled;
@@ -328,10 +351,25 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 			const standard = box.closest('div').querySelector('[data-default]');
 			box.checked = record?.allowed_transports?.includes(box.value) || false;
 			standard.checked = record?.default_transports?.includes(box.value) || false;
-			standard.disabled = !box.checked;
-			box.onchange = () => {
-				standard.disabled = !box.checked;
+			const allow = () => {
+				clearEditorError();
+				if (box.checked && box.dataset.kind === 'email') {
+					for (const other of elements.root.querySelectorAll('[data-allow][data-kind="email"]:checked')) {
+						if (other === box) continue;
+						other.checked = false;
+						other.closest('div').querySelector('[data-default]').checked = false;
+					}
+				}
 				if (!box.checked) standard.checked = false;
+				if (box.checked && !elements.root.querySelector('[data-default]:checked')) standard.checked = true;
+			};
+			box.onchange = allow;
+			standard.onchange = () => {
+				clearEditorError();
+				if (standard.checked) {
+					box.checked = true;
+					allow();
+				}
 			};
 		}
 		elements.typeName.readOnly = isExisting;

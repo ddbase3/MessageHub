@@ -150,11 +150,15 @@ final class MessageTemplateAdminDisplay implements IDisplay {
 		$options = [];
 
 		foreach($this->transportRegistry->getTransports() as $name => $transport) {
-			$options[] = [
+			$option = [
 				'value' => $name,
 				'personal' => $transport->personalDestination(),
 				'label' => (string)($translations['transport_label_' . $name] ?? $transport->getLabel()) . ' (' . $name . ')'
 			];
+			if ($option['personal'] !== '') {
+				$option['active'] = filter_var($this->transportRegistry->getTransportSettings($name)['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+			}
+			$options[] = $option;
 		}
 
 		return $options;

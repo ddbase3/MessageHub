@@ -43,6 +43,13 @@ final class DatabaseMessageInbox implements IUnreadMessageCount {
 		$this->check();
 	}
 
+	/** Called by the account erasure operation, not by a user-facing action. */
+	public function eraseForOwner(string $ownerKey): void {
+		$this->database->connect();
+		$this->database->nonQuery('DELETE FROM base3_messaging_inbox WHERE owner_key=' . $this->quote($ownerKey));
+		$this->check();
+	}
+
 	public function unread(): int {
 		$count = $this->database->scalarQuery('SELECT COUNT(*) FROM base3_messaging_inbox WHERE '
 			. $this->scope() . ' AND archived=0 AND read_at IS NULL');

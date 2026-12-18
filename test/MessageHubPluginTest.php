@@ -30,7 +30,7 @@ final class MessageHubPluginTest extends TestCase {
 	public function testPluginRegistersOwnedServicesUnderFrameworkContracts(): void {
 		$registrations = [];
 		$container = $this->createMock(IContainer::class);
-		$container->expects(self::exactly(16))->method('set')->willReturnCallback(function(string $name, mixed $definition, int $flags) use (&$registrations, &$container): IContainer {
+		$container->expects(self::exactly(17))->method('set')->willReturnCallback(function(string $name, mixed $definition, int $flags) use (&$registrations, &$container): IContainer {
 			self::assertArrayNotHasKey($name, $registrations);
 			$registrations[$name] = [$definition, $flags];
 			return $container;

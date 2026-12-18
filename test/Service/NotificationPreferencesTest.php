@@ -40,6 +40,7 @@ final class NotificationPreferencesTest extends TestCase {
 		$auth->method('getDefaultAuthority')->willReturn('test-authority');
 		$auth->method('decide')->willReturnCallback(fn() => $this->grant ? AuthorizationDecision::allow() : AuthorizationDecision::deny());
 		$store = $this->createStub(ISettingsStore::class);
+		$store->method('getGroup')->willReturnCallback(fn($group) => $this->records[$group] ?? []);
 		$store->method('get')->willReturnCallback(fn($group, $key) => $this->records[$group][$key] ?? []);
 		$store->method('set')->willReturnCallback(function ($group, $key, $data) { $this->records[$group][$key] = $data; });
 		$store->method('remove')->willReturnCallback(function ($group, $key) { unset($this->records[$group][$key]); });
@@ -52,7 +53,7 @@ final class NotificationPreferencesTest extends TestCase {
 		$registry->method('getTransports')->willReturn(array_fill_keys(['log','inapp','smtp','twiliosms'], $this->createStub(IMessageTransport::class)));
 		$registry->method('getDefaultTransportName')->willReturn('log');
 		$registry->method('getTransportSettings')->willReturnCallback(fn() => ['enabled' => $this->enabled,
-			'verified_destinations' => '{"42":{"login":"alice","address":"+49301234567"}}']);
+			'verified_destinations' => '{"42":{"address":"+49301234567"}}']);
 		$registry->method('getTransport')->willReturnCallback(function ($name) {
 			$transport = $this->createStub(IMessageTransport::class);
 			$transport->method('personalDestination')->willReturn(['log'=>'','inapp'=>'user','smtp'=>'email','twiliosms'=>'phone'][$name]);
@@ -60,7 +61,7 @@ final class NotificationPreferencesTest extends TestCase {
 		});
 		$this->preferences = new NotificationPreferences($users, $auth, $store, $templates, $registry);
 		$this->message = new Message('demo','Test','Text', recipients: [new MessageAddress('user', '42')],
-			metadata: ['notification_user' => ['id'=>'42','login'=>'alice','owner'=>$this->preferences->owner($this->user)]]);
+			metadata: ['notification_user' => ['id'=>'42','owner'=>$this->preferences->owner($this->user)]]);
 	}
 
 	public function testInheritedChoicesAreIndependentOfTechnicalDefaultAndOtherTemplates(): void {
@@ -115,9 +116,38 @@ final class NotificationPreferencesTest extends TestCase {
 		$p->save('demo', ['smtp']);
 	}
 
+	public function testLoginChangePreservesOwnerAndDestinations(): void {
+		$p = $this->preferences;
+		$key = $p->owner($this->user);
+		$p->save('demo', ['inapp','twiliosms']);
+		$this->user->userid = 'renamed-account';
+		self::assertSame($key, $p->owner($this->user));
+		self::assertSame($this->user, $p->recipient('42'));
+		self::assertSame(['inapp','twiliosms'], $p->rows()[0]['selected']);
+		self::assertSame(['inapp'=>'42','twiliosms'=>'+49301234567'], $p->destinations($this->user, $this->message));
+		self::assertTrue($p->stillAllowed($this->message, 'inapp'));
+	}
+
+	public function testAccountErasureRemovesAllChoicesAndTargetsWithoutTouchingOtherAccounts(): void {
+		$p = $this->preferences;
+		$key = $p->owner($this->user);
+		$other = $p->ownerKey('43');
+		$p->save('demo', []);
+		$this->records['messaging_preferences'][$key]['templates']['removed-template'] = ['channels'=>['smtp']];
+		$this->records['messaging_preferences'][$other] = ['templates'=>['demo'=>['channels'=>[]]]];
+		$this->records['messaging_transports']['disabled'] = [
+			'enabled'=>false, 'verified_destinations'=>'{"42":{"address":"+49301234567"},"43":{"address":"+49301234568"}}'];
+		$p->eraseUser('42');
+		$p->eraseUser('42');
+		self::assertArrayNotHasKey($key, $this->records['messaging_preferences']);
+		self::assertArrayHasKey($other, $this->records['messaging_preferences']);
+		self::assertSame('{"43":{"address":"+49301234568"}}', $this->records['messaging_transports']['disabled']['verified_destinations']);
+		self::assertFalse($p->rows()[0]['custom']);
+	}
+
 	public function testMismatchedRecipientFails(): void {
 		$this->expectException(RuntimeException::class);
-		$this->preferences->recipient('42', 'bob');
+		$this->preferences->recipient('43');
 	}
 
 	public function testDeleteScopedAndDeniedAfterRevocation(): void {
