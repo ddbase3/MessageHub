@@ -32,14 +32,31 @@ final class DatabaseMessageQueueRepository implements IMessageQueueRepository {
 
 	public function __construct(
 		private readonly IDatabase $database,
-		private readonly DatabaseSchema $schema,
 		private readonly IMessageIdGenerator $idGenerator
 	) {
 		$this->serializer = new MessageSerializer();
 	}
 
 	public function ensureStorage(): void {
-		$this->schema->ensureTables();
+		$this->database->connect();
+	}
+
+	public function insertBatch(array $messages, int $priority, ?int $notBefore): array {
+		if (!$messages) return [];
+		$this->database->connect();
+		$this->database->beginTransaction();
+		try {
+			$ids = [];
+			foreach ($messages as $name => $message) {
+				$ids[$name] = $this->insert($message, $name, $priority, $notBefore);
+				if ($this->database->isError()) throw new \RuntimeException('Queue insert failed.');
+			}
+			$this->database->commit();
+			return $ids;
+		} catch (\Throwable $error) {
+			$this->database->rollback();
+			throw $error;
+		}
 	}
 
 	public function insert(Message $message, string $transportName, int $priority, ?int $notBefore): string {
@@ -51,16 +68,25 @@ final class DatabaseMessageQueueRepository implements IMessageQueueRepository {
 		return $id;
 	}
 
-	public function claimNext(int $limit, int $lockSeconds): array {
+	public function claimNext(int $limit, int $lockSeconds, ?string $queueId = null): array {
 		$this->ensureStorage();
 		$limit = max(1, min(100, $limit));
 		$now = $this->now();
 		$lockedUntil = date('Y-m-d H:i:s', time() + max(60, $lockSeconds));
-		$rows = $this->database->multiQuery('SELECT * FROM base3_messaging_queue WHERE (status=\'queued\' OR status=\'retry_wait\') AND not_before <= ' . $this->quote($now) . ' ORDER BY priority ASC, created_at ASC LIMIT 0, ' . $limit);
+		$due = "(status='queued' OR status='retry_wait') AND not_before <= " . $this->quote($now);
+		$target = $queueId === null ? '' : ' AND id=' . $this->quote($queueId);
+		$rows = $this->database->multiQuery('SELECT * FROM base3_messaging_queue WHERE ' . $due . $target
+			. ' ORDER BY priority ASC, created_at ASC LIMIT 0, ' . $limit);
 		$result = [];
 		foreach($rows as $row) {
 			$id = (string)$row['id'];
-			$this->database->nonQuery('UPDATE base3_messaging_queue SET status=\'processing\', locked_until=' . $this->quote($lockedUntil) . ', updated_at=' . $this->quote($now) . ' WHERE id=' . $this->quote($id) . ' LIMIT 1');
+			$this->database->nonQuery('UPDATE base3_messaging_queue SET status=\'processing\', locked_until=' . $this->quote($lockedUntil) . ', updated_at=' . $this->quote($now) . ' WHERE id=' . $this->quote($id) . ' AND ' . $due . ' LIMIT 1');
+			if ($this->database->isError()) {
+				throw new \RuntimeException('Queue claim failed.');
+			}
+			if ($this->database->affectedRows() !== 1) {
+				continue;
+			}
 			$result[] = $this->fromRow($row, 'processing');
 		}
 		return $result;

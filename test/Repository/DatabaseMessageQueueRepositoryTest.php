@@ -19,7 +19,6 @@ namespace Base3\MessageHub\Test\Repository;
 
 use Base3\CoreFoundation\Database\Api\IDatabase;
 use Base3\MessageHub\Repository\DatabaseMessageQueueRepository;
-use Base3\MessageHub\Repository\DatabaseSchema;
 use Base3\MessageHub\Service\MessageSerializer;
 use Base3\MessagingFoundation\Api\IMessageIdGenerator;
 use Base3\MessagingFoundation\Dto\Message;
@@ -30,7 +29,19 @@ final class DatabaseMessageQueueRepositoryTest extends TestCase {
 	private function repository(IDatabase $db): DatabaseMessageQueueRepository {
 		$ids = $this->createStub(IMessageIdGenerator::class);
 		$ids->method('createId')->willReturn('queue-1');
-		return new DatabaseMessageQueueRepository($db, new DatabaseSchema($db), $ids);
+		return new DatabaseMessageQueueRepository($db, $ids);
+	}
+
+	public function testCompetingWorkerHasAlreadyClaimedTheTarget(): void {
+		$db = $this->createStub(IDatabase::class);
+		$db->method('escape')->willReturnArgument(0);
+		$db->method('singleQuery')->willReturn(['ok' => true]);
+		$db->method('multiQuery')->willReturnCallback(static function(string $sql): array {
+			self::assertStringContainsString("AND id='job1'", $sql);
+			return [['id' => 'job1']];
+		});
+		$db->method('affectedRows')->willReturn(0);
+		self::assertSame([], $this->repository($db)->claimNext(1, 300, 'job1'));
 	}
 
 	public function testInsertionPersistsSerializedMessageAndExplicitPriority(): void {
@@ -58,6 +69,7 @@ final class DatabaseMessageQueueRepositoryTest extends TestCase {
 			'transport_name' => 'log', 'status' => 'queued', 'attempts' => '1', 'max_attempts' => '3'
 		]]);
 		$db->method('nonQuery')->willReturnCallback(function(string $sql) use (&$queries): void { $queries[] = $sql; });
+		$db->method('affectedRows')->willReturn(1);
 		$claimed = $this->repository($db)->claimNext(1000, 5);
 		self::assertCount(1, $claimed);
 		self::assertSame('processing', $claimed[0]->getStatus());

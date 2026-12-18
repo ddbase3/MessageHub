@@ -35,14 +35,13 @@ final class DatabaseMessageDeliveryRepository implements IMessageDeliveryReposit
 
 	public function __construct(
 		private readonly IDatabase $database,
-		private readonly DatabaseSchema $schema,
 		private readonly IMessageIdGenerator $idGenerator
 	) {
 		$this->serializer = new MessageSerializer();
 	}
 
 	public function ensureStorage(): void {
-		$this->schema->ensureTables();
+		$this->database->connect();
 	}
 
 	public function create(QueuedMessage $queuedMessage, Message $message): string {

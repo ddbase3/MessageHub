@@ -52,7 +52,7 @@ final class MessageRenderer implements IMessageRenderer {
 
 		$subject = $this->replacePlaceholders($variant->getSubject(), $context);
 		$bodyText = $this->replacePlaceholders($variant->getBodyText(), $context);
-		$bodyHtml = $this->replacePlaceholders($variant->getBodyHtml(), $context);
+		$bodyHtml = $this->replacePlaceholders($variant->getBodyHtml(), $context, true);
 
 		return new Message($typeName, $subject, $bodyText, $bodyHtml, [], [], '', '', '', '', [
 			'template_id' => $template->getId(),
@@ -64,13 +64,15 @@ final class MessageRenderer implements IMessageRenderer {
 		]);
 	}
 
-	private function replacePlaceholders(string $text, array $context): string {
-		foreach($context as $key => $value) {
-			if(is_scalar($value) || $value === null) {
-				$text = str_replace('{{' . $key . '}}', (string)$value, $text);
+	private function replacePlaceholders(string $text, array $context, bool $html = false): string {
+		$values = [];
+		foreach ($context as $key => $value) {
+			if (is_scalar($value) || $value === null) {
+				$values['{{' . $key . '}}'] = $html
+					? htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+					: (string)$value;
 			}
 		}
-
-		return $text;
+		return strtr($text, $values);
 	}
 }

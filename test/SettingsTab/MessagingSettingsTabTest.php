@@ -65,7 +65,7 @@ final class MessagingSettingsTabTest extends TestCase {
 		$classes = [
 			'messagingsettingstab', 'messagehubdashboardsettingstab',
 			'messagetemplateadminsettingstab', 'messagevariantadminsettingstab',
-			'messagetypesyncadminsettingstab', 'messagequeueadminsettingstab',
+			'messagetypeadminsettingstab', 'messagequeueadminsettingstab',
 			'messagedeliverylogadminsettingstab', 'messagetransportadminsettingstab'
 		];
 		$languages = array_map(static fn(string $name): string => basename($name, '.ini'),

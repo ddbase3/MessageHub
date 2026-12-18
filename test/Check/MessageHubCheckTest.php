@@ -19,7 +19,6 @@ namespace Base3\MessageHub\Test\Check;
 
 use Base3\CoreFoundation\Database\Api\IDatabase;
 use Base3\MessageHub\Check\MessageHubCheck;
-use Base3\MessageHub\Repository\DatabaseSchema;
 use Base3\MessageHub\Transport\NullMessageTransport;
 use Base3\MessagingFoundation\Api\IMessageTransportRegistry;
 use PHPUnit\Framework\TestCase;
@@ -32,7 +31,7 @@ final class MessageHubCheckTest extends TestCase {
 		$database->method('singleQuery')->willReturn(['Field' => 'fallback_flag']);
 		$registry = $this->createStub(IMessageTransportRegistry::class);
 		$registry->method('getTransports')->willReturn(['null' => new NullMessageTransport()]);
-		$check = new MessageHubCheck(new DatabaseSchema($database), $registry);
+		$check = new MessageHubCheck($database, $registry);
 		self::assertSame('messagehubcheck', $check::getName());
 		self::assertSame(['messagehub_tables' => 'Ok', 'messagehub_transports' => 'null'], $check->checkDependencies());
 	}

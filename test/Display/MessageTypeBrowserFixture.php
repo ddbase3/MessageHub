@@ -1,0 +1,57 @@
+<?php declare(strict_types=1);
+
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+	exit;
+}
+
+final class MessageTypeBrowserFixture {
+	public function __construct(public array $_) {}
+	public function render(string $file): void { require $file; }
+}
+
+$plugin = dirname(__DIR__, 3);
+if (($argv[1] ?? '') === 'tab') {
+	$tabs = [];
+	foreach (['other', 'types'] as $name) {
+		$tabs[] = ['name' => $name, 'label' => $name, 'description' => '', 'displays' => [[
+			'name' => $name, 'label' => $name, 'description' => '', 'url' => '/tabs/' . $name, 'href' => '#' . $name
+		]]];
+	}
+	(new MessageTypeBrowserFixture([
+		'controlId' => 'mhfixture', 'tabs' => $tabs, 'activeTab' => 'other', 'activeDisplay' => 'other',
+		'defaultDisplay' => 'other', 'activeUrl' => '/tabs/other', 'initialLoadViaAjax' => false,
+		'content' => 'other', 'emptyMessage' => ''
+	]))->render($plugin . '/ClientStack/tpl/Display/TabControlDisplay.php');
+	exit;
+}
+$lang = $argv[1] ?? 'de';
+if (!preg_match('/^[a-z]{2}$/D', $lang)) exit(1);
+if (($argv[2] ?? '') === 'demo') {
+	$strings = parse_ini_file($plugin . '/MessageHubDemo/lang/Display/' . $lang . '.ini', true, INI_SCANNER_RAW);
+	(new MessageTypeBrowserFixture([
+		'service'=>'/types.json', 'typeName'=>'demo', 'systemName'=>'Demo', 'demoCode'=>'ABC',
+		'translations'=>$strings['messagehub_demo_admin_display']
+	]))->render($plugin . '/MessageHubDemo/tpl/Display/MessageHubDemoAdminDisplay.php');
+	exit;
+}
+[$section, $template] = match ($argv[2] ?? '') {
+	'template' => ['message_template_admin_display', 'MessageTemplateAdminDisplay'],
+	'variant' => ['message_variant_admin_display', 'MessageVariantAdminDisplay'],
+	'transport' => ['message_transport_admin_display', 'MessageTransportAdminDisplay'],
+	'inbox' => ['messengerdisplay', 'MessengerDisplay'],
+	'preferences' => ['mynotificationsdisplay', 'MyNotificationsDisplay'],
+	default => ['message_type_admin_display', 'MessageTypeAdminDisplay']
+};
+$strings = parse_ini_file($plugin . '/MessageHub/lang/Display/' . $lang . '.ini', true, INI_SCANNER_RAW);
+(new MessageTypeBrowserFixture([
+	'resolve' => static fn($path) => '/' . $path, 'service' => '/types.json',
+	'translations' => array_merge($strings['messagehub_common'], $strings[$section]),
+	'transport_options' => [['value'=>'smtp','personal'=>'email','label'=>'SMTP'],['value'=>'inapp','personal'=>'user','label'=>'Messenger']],
+	'templateOptions' => [['value'=>'demo','label'=>'Demo'], ['value'=>'other','label'=>'Other']],
+	'languageOptions' => [['value'=>'de','label'=>'Deutsch']], 'selectedLanguage'=>'de',
+	'bodyHtmlEditor' => '<textarea id="messagehub-variant-body-html"></textarea>',
+	'placeholders' => ['demo' => [['name'=>'user_name','description'=>'Name <b>Test</b>']]],
+	'formats' => ['json','csv'], 'export_fields' => ['id'], 'csrf' => 'demo', 'dialog_strings' => $strings['clientstack_modulardialog'],
+	'grid_strings' => $strings['clientstack_modulargrid']
+]))->render($plugin . '/MessageHub/tpl/Display/' . $template . '.php');

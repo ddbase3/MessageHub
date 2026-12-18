@@ -19,7 +19,6 @@ namespace Base3\MessageHub\Test\Repository;
 
 use Base3\CoreFoundation\Database\Api\IDatabase;
 use Base3\MessageHub\Repository\DatabaseMessageQueueRepository;
-use Base3\MessageHub\Repository\DatabaseSchema;
 use Base3\MessageHub\Service\MessageSerializer;
 use Base3\MessagingFoundation\Api\IMessageIdGenerator;
 use Base3\MessagingFoundation\Dto\Message;
@@ -43,7 +42,7 @@ final class MessageQueueBoundaryCoverageTest extends TestCase {
 	private function repository(IDatabase $database): DatabaseMessageQueueRepository {
 		$generator = $this->createStub(IMessageIdGenerator::class);
 		$generator->method('createId')->willReturn('queue-id');
-		return new DatabaseMessageQueueRepository($database, new DatabaseSchema($database), $generator);
+		return new DatabaseMessageQueueRepository($database, $generator);
 	}
 
 	public function testEmptyClaimWithNegativeLimitAndLockUsesMinimumSelectionAndNoUpdate(): void {
@@ -106,6 +105,7 @@ final class MessageQueueBoundaryCoverageTest extends TestCase {
 			'transport_name' => 'log', 'status' => 'retry_wait', 'attempts' => '2', 'max_attempts' => '5'
 		]]);
 		$repository = $this->repository($database);
+		$database->method('affectedRows')->willReturn(1);
 		$claimed = $repository->claimNext(1, 0);
 		self::assertCount(1, $claimed);
 		self::assertSame('processing', $claimed[0]->getStatus());
@@ -115,6 +115,6 @@ final class MessageQueueBoundaryCoverageTest extends TestCase {
 		self::assertSame(5, $claimed[0]->getMaxAttempts());
 		$updates = array_values(array_filter($writes, static fn(string $sql): bool => str_starts_with($sql, 'UPDATE base3_messaging_queue')));
 		self::assertCount(1, $updates);
-		self::assertStringContainsString("WHERE id='q-1' LIMIT 1", $updates[0]);
+		self::assertStringContainsString("WHERE id='q-1' AND (status='queued' OR status='retry_wait')", $updates[0]);
 	}
 }

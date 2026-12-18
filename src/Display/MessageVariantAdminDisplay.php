@@ -38,6 +38,7 @@ final class MessageVariantAdminDisplay implements IDisplay {
 	use AdminDisplayTrait;
 
 	public function __construct(
+		private readonly \Base3\MessageHub\Service\MessageConfiguration $configuration,
 		private readonly IRequest $request,
 		private readonly IMvcView $view,
 		private readonly IAssetResolver $assetResolver,
@@ -91,6 +92,7 @@ final class MessageVariantAdminDisplay implements IDisplay {
 		$this->view->assign('dialog_strings', $dialogStrings);
 		$this->view->assign('service', $this->linkTargetService->getLink(['name' => self::getName(), 'out' => 'json']));
 		$this->view->assign('resolve', fn($src) => $this->assetResolver->resolve((string)$src));
+		$this->view->assign('placeholders', array_column($this->configuration->summaries(), 'placeholders', 'name'));
 		$this->view->assign('templateOptions', array_map(fn($tpl) => ['value' => $tpl->getId(), 'label' => $tpl->getTypeName() . ' - ' . $tpl->getLabel()], $this->templateRepository->listAll()));
 		$this->view->assign('languageOptions', $languageOptions);
 		$this->view->assign('selectedLanguage', $this->getSelectedLanguage($languageOptions));

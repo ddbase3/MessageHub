@@ -42,6 +42,10 @@ final class SendmailMessageTransport extends AbstractMessageTransport implements
 		]);
 	}
 
+	public function personalDestination(): string { return 'email'; }
+
+	public function acceptsFiles(): bool { return true; }
+
 	public function supports(Message $message, array $settings = []): bool {
 		return function_exists('proc_open');
 	}

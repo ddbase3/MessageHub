@@ -58,6 +58,13 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	.messagehub-error { display: none; padding: 8px 10px; border: 1px solid #e4b9b9; border-radius: 6px; background: #fff0f0; color: #8a1f1f; font-size: 13px; line-height: 1.4; }
 	.messagehub-error.is-visible { display: block; }
 	@media (max-width: 720px) { .messagehub-form-row-inline { grid-template-columns: 1fr; } }
+	.messagehub-enabled-field { display: flex; gap: 7px; align-items: center; align-self: center; justify-self: start; cursor: pointer; }
+	.messagehub-enabled-field input[type=checkbox] { margin: 0; width: auto; min-height: 0; }
+	.messagehub-delivery-row > fieldset { margin: 0; min-width: 0; border: 1px solid #cfcfcf; border-radius: 4px; padding: 8px 12px; }
+	.messagehub-delivery-row > label { grid-template-rows: auto 1fr; min-width: 0; }
+	.messagehub-delivery-row textarea { box-sizing: border-box; height: 100%; }
+	.messagehub-delivery-row fieldset label { display: flex; align-items: center; gap: 5px; overflow-wrap: anywhere; }
+	.messagehub-delivery-row fieldset > div { margin-block: 5px; }
 </style>
 
 <div class="messagehub-shell">
@@ -96,20 +103,28 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 				</select>
 				<span class="messagehub-form-hint"><?php echo $e($t('default_transport_hint', 'Leave empty to use the system-wide default transport.')); ?></span>
 			</label>
-			<label class="messagehub-form-row">
-				<span class="messagehub-form-label"><?php echo $e($t('enabled', 'Enabled')); ?></span>
-				<select id="messagehub-template-enabled" class="messagehub-form-select">
-					<option value="1"><?php echo $e($t('enabled', 'Enabled')); ?></option>
-					<option value="0"><?php echo $e($t('disabled', 'Disabled')); ?></option>
-				</select>
-				<span class="messagehub-form-hint">&nbsp;</span>
+			<label class="messagehub-enabled-field">
+				<input type="checkbox" id="messagehub-template-enabled" />
+				<?= $e($translations['enabled']) ?>
 			</label>
 		</div>
-		<label class="messagehub-form-row">
-			<span class="messagehub-form-label"><?php echo $e($t('description', 'Description')); ?></span>
-			<textarea id="messagehub-template-description" class="messagehub-form-textarea" spellcheck="false"></textarea>
-			<span class="messagehub-form-hint"><?php echo $e($t('description_hint', 'The technical template ID is generated internally. Scope remains global in the current MessageHub runtime.')); ?></span>
-		</label>
+		<div class="messagehub-form-row-inline messagehub-delivery-row">
+			<fieldset>
+				<legend><?= $e($translations['channels']) ?></legend>
+				<p class="messagehub-form-hint"><?= $e($translations['channel_inheritance']) ?> <?= $e($translations['channel_policy']) ?></p>
+				<?php foreach ($transportOptions as $option) { if (empty($option['personal'])) continue; ?>
+					<div class="messagehub-form-row-inline">
+						<label><input type="checkbox" data-allow data-kind="<?= $e($option['personal']) ?>" value="<?= $e($option['value']) ?>"> <?= $e($option['label']) ?></label>
+						<label><input type="checkbox" data-default value="<?= $e($option['value']) ?>"> <?= $e($translations['default_transport']) ?></label>
+					</div>
+				<?php } ?>
+			</fieldset>
+			<label class="messagehub-form-row">
+				<span class="messagehub-form-label"><?php echo $e($t('description', 'Description')); ?></span>
+				<textarea id="messagehub-template-description" class="messagehub-form-textarea" spellcheck="false"></textarea>
+			</label>
+		</div>
+		<span class="messagehub-form-hint"><?php echo $e($t('description_hint', 'The technical template ID is generated internally. Scope remains global in the current MessageHub runtime.')); ?></span>
 	</div>
 </template>
 
@@ -259,7 +274,19 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 
 	function buildEditorButtons(isExisting) {
 		return [
-			{ key: 'delete', label: tr('delete', 'Delete'), danger: true, hidden: !isExisting, async action() { await deleteCurrentEditorRecord(); } },
+			{ key: 'restoreDefaults', label: I18N.reset, hidden: !isExisting || !currentEditorRecord?.fixed,
+				action() {
+					const defaults = currentEditorRecord.defaults;
+					const elements = getEditorElements();
+					elements.defaultTransport.value = defaults.default_transport;
+					for (const box of elements.root.querySelectorAll('[data-allow]')) {
+						box.checked = defaults.allowed_transports?.includes(box.value) || false;
+						box.onchange();
+						box.closest('div').querySelector('[data-default]').checked = defaults.default_transports?.includes(box.value) || false;
+					}
+					elements.enabled.checked = !!defaults.enabled;
+				} },
+			{ key: 'delete', label: tr('delete', 'Delete'), danger: true, hidden: !isExisting || currentEditorRecord?.fixed === true, async action() { await deleteCurrentEditorRecord(); } },
 			{ key: 'cancel', label: tr('cancel', 'Cancel'), action: 'close' },
 			{ key: 'save', label: tr('save', 'Save'), primary: true, busyLabel: tr('saving', 'Saving...'), async action() { await saveEditor(); } }
 		];
@@ -297,11 +324,23 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		editorDialog.execute('setButtons', buildEditorButtons(isExisting));
 		elements.id.value = isExisting ? getText(record.id, '') : '';
 		elements.typeName.value = isExisting ? getText(record.type_name, '') : '';
+		for (const box of elements.root.querySelectorAll('[data-allow]')) {
+			const standard = box.closest('div').querySelector('[data-default]');
+			box.checked = record?.allowed_transports?.includes(box.value) || false;
+			standard.checked = record?.default_transports?.includes(box.value) || false;
+			standard.disabled = !box.checked;
+			box.onchange = () => {
+				standard.disabled = !box.checked;
+				if (!box.checked) standard.checked = false;
+			};
+		}
 		elements.typeName.readOnly = isExisting;
+		elements.label.readOnly = record?.fixed === true;
+		elements.description.readOnly = record?.fixed === true;
 		elements.label.value = isExisting ? getText(record.label, '') : '';
 		elements.description.value = isExisting ? getText(record.description, '') : '';
 		elements.defaultTransport.value = isExisting ? getText(record.default_transport, '') : '';
-		elements.enabled.value = isExisting ? rowEnabledValue(record) : '1';
+		elements.enabled.checked = !isExisting || rowEnabledValue(record) === '1';
 		editorDialog.open({ source: 'messageTemplateEditor', record });
 		window.setTimeout(() => { (isExisting ? elements.label : elements.typeName).focus(); }, 0);
 		return true;
@@ -318,9 +357,16 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 			type_name: elements.typeName.value,
 			label: elements.label.value || elements.typeName.value,
 			description: elements.description.value,
+			allowed_transports: [...elements.root.querySelectorAll('[data-allow]:checked')].map(box => box.value),
+			default_transports: [...elements.root.querySelectorAll('[data-default]:checked')].map(box => box.value),
 			default_transport: elements.defaultTransport.value,
-			enabled: elements.enabled.value
+			enabled: elements.enabled.checked ? '1' : '0'
 		};
+		if ((payload.allowed_transports.length && !payload.default_transports.length)
+			|| elements.root.querySelectorAll('[data-allow][data-kind="email"]:checked').length > 1) {
+			setEditorError(I18N.channel_policy);
+			return;
+		}
 		try {
 			const response = await postJson(payload);
 			if(!response || response.ok !== true) { throw new Error(apiError(response, tr('save_failed', 'Save failed.'))); }
@@ -430,7 +476,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 			},
 			rowActions: { items: [
 				{ key: 'edit', label: tr('edit', 'Edit'), onClick(context) { openEditor(context.row); } },
-				{ key: 'delete', label: tr('delete', 'Delete'), onClick(context) { deleteRecord(context.row); } }
+				{ key: 'delete', label: tr('delete', 'Delete'), isVisible: context => !context.row.fixed, onClick(context) { deleteRecord(context.row); } }
 			] }
 		},
 		columns: [

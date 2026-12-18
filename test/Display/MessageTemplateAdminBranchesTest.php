@@ -125,7 +125,7 @@ final class MessageTemplateAdminBranchesTest extends TestCase {
 		$registry->method('getTransports')->willReturn(['null' => new NullMessageTransport()]);
 		self::assertSame('templates html', $this->display([], $this->createStub(IMessageTemplateRepository::class),
 			$registry, $view)->getOutput());
-		self::assertSame([['value' => 'null', 'label' => 'Discard messages (null)']], $assigned['transport_options']);
+		self::assertSame([['value' => 'null', 'personal' => '', 'label' => 'Discard messages (null)']], $assigned['transport_options']);
 	}
 
 	public function testForbiddenListNeverQueriesRepository(): void {

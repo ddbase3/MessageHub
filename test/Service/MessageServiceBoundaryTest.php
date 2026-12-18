@@ -35,13 +35,15 @@ use RuntimeException;
 
 final class MessageServiceBoundaryTest extends TestCase {
 
+	use \Base3\MessageHub\Test\Fixture\NotificationFixture;
+
 	private function delivery(
 		IMessageTransportRegistry $registry,
 		?IMessageDeliveryRepository $deliveries = null,
 		?IMessageQueueRepository $queue = null,
 		?IEventManager $events = null
 	): MessageDeliveryService {
-		return new MessageDeliveryService(
+		return new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), 
 			$registry,
 			$deliveries ?? $this->createStub(IMessageDeliveryRepository::class),
 			$queue ?? $this->createStub(IMessageQueueRepository::class),
@@ -56,7 +58,7 @@ final class MessageServiceBoundaryTest extends TestCase {
 		$queue->expects(self::once())->method('enqueue')->with($message, '', 100, null)->willReturn('queued-1');
 		$registry = $this->createMock(IMessageTransportRegistry::class);
 		$registry->expects(self::never())->method('getTransport');
-		$service = new MessageService($queue, $this->delivery($registry), $registry);
+		$service = new MessageService($this->preferences(), $queue, $this->delivery($registry), $registry);
 		self::assertSame('queued-1', $service->enqueue($message));
 	}
 
@@ -70,16 +72,17 @@ final class MessageServiceBoundaryTest extends TestCase {
 		$queue->expects(self::once())->method('enqueue')->with($message, 'null', 1, self::callback(
 			static fn(?int $at): bool => $at !== null && abs(time() - $at) <= 5
 		))->willReturn('queued-explicit');
+		$queue->method('claimNext')->willReturn([new QueuedMessage('queued-explicit', $message, 'null', 'processing', 0, 3)]);
 		$deliveries = $this->createMock(IMessageDeliveryRepository::class);
 		$deliveries->expects(self::once())->method('create')->with(
 			self::callback(static fn(QueuedMessage $item): bool =>
 				$item->getId() === 'queued-explicit'
 				&& $item->getTransportName() === 'null'
-				&& $item->getMaxAttempts() === 1), $message
+				&& $item->getMaxAttempts() === 3), $message
 		)->willReturn('delivery-explicit');
 		$deliveries->expects(self::once())->method('finish')->with('delivery-explicit',
 			self::callback(static fn(MessageDeliveryResult $result): bool => $result->isSuccess()));
-		$service = new MessageService($queue, $this->delivery($registry, $deliveries), $registry);
+		$service = new MessageService($this->preferences(), $queue, $this->delivery($registry, $deliveries), $registry);
 		self::assertSame('queued-explicit', $service->sendNow($message, 'null'));
 	}
 
@@ -87,6 +90,7 @@ final class MessageServiceBoundaryTest extends TestCase {
 		$message = new Message('notice', 'Subject', 'Body');
 		$queue = $this->createStub(IMessageQueueService::class);
 		$queue->method('enqueue')->willReturn('queued-missing');
+		$queue->method('claimNext')->willReturn([new QueuedMessage('queued-missing', $message, 'unknown', 'processing', 0, 3)]);
 		$registry = $this->createStub(IMessageTransportRegistry::class);
 		$registry->method('getTransport')->willReturn(null);
 		$deliveries = $this->createStub(IMessageDeliveryRepository::class);
@@ -96,7 +100,7 @@ final class MessageServiceBoundaryTest extends TestCase {
 		$queues->expects(self::never())->method('markSent');
 		$events = $this->createMock(IEventManager::class);
 		$events->expects(self::once())->method('fire')->with(self::isInstanceOf(MessageFailedEvent::class))->willReturn([]);
-		$service = new MessageService($queue, $this->delivery($registry, $deliveries, $queues, $events), $registry);
+		$service = new MessageService($this->preferences(), $queue, $this->delivery($registry, $deliveries, $queues, $events), $registry);
 		self::assertSame('queued-missing', $service->sendNow($message, 'unknown'));
 	}
 
@@ -105,7 +109,7 @@ final class MessageServiceBoundaryTest extends TestCase {
 		$queue->method('enqueue')->willThrowException(new RuntimeException('queue unavailable'));
 		$registry = $this->createMock(IMessageTransportRegistry::class);
 		$registry->expects(self::never())->method('getTransport');
-		$service = new MessageService($queue, $this->delivery($registry), $registry);
+		$service = new MessageService($this->preferences(), $queue, $this->delivery($registry), $registry);
 		$this->expectException(RuntimeException::class);
 		$this->expectExceptionMessage('queue unavailable');
 		$service->enqueue(new Message('notice', 'Subject', 'Body'));
@@ -114,11 +118,12 @@ final class MessageServiceBoundaryTest extends TestCase {
 	public function testSendNowCannotReportSuccessfulCompletionIfDeliveryRecordFails(): void {
 		$queue = $this->createStub(IMessageQueueService::class);
 		$queue->method('enqueue')->willReturn('queued-1');
+		$queue->method('claimNext')->willReturn([new QueuedMessage('queued-1', new Message('notice', 'Subject', 'Body'), 'null', 'processing', 0, 3)]);
 		$registry = $this->createStub(IMessageTransportRegistry::class);
 		$registry->method('getTransport')->willReturn(new NullMessageTransport());
 		$deliveries = $this->createStub(IMessageDeliveryRepository::class);
 		$deliveries->method('create')->willThrowException(new RuntimeException('delivery store unavailable'));
-		$service = new MessageService($queue, $this->delivery($registry, $deliveries), $registry);
+		$service = new MessageService($this->preferences(), $queue, $this->delivery($registry, $deliveries), $registry);
 		$this->expectException(RuntimeException::class);
 		$this->expectExceptionMessage('delivery store unavailable');
 		$service->sendNow(new Message('notice', 'Subject', 'Body'), 'null');

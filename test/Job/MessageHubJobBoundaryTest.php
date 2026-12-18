@@ -32,8 +32,10 @@ use RuntimeException;
 
 final class MessageHubJobBoundaryTest extends TestCase {
 
+	use \Base3\MessageHub\Test\Fixture\NotificationFixture;
+
 	private function worker(IMessageQueueRepository $queue, IConfiguration $configuration): MessageQueueWorkerJob {
-		return new MessageQueueWorkerJob(new MessageDeliveryService(
+		return new MessageQueueWorkerJob(new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), 
 			$this->createStub(IMessageTransportRegistry::class),
 			$this->createStub(IMessageDeliveryRepository::class),
 			$queue,

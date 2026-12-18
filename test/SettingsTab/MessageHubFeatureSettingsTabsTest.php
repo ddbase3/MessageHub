@@ -26,7 +26,7 @@ use Base3\MessageHub\SettingsTab\MessagehubdashboardSettingsTab;
 use Base3\MessageHub\SettingsTab\MessagequeueadminSettingsTab;
 use Base3\MessageHub\SettingsTab\MessagetemplateadminSettingsTab;
 use Base3\MessageHub\SettingsTab\MessagetransportadminSettingsTab;
-use Base3\MessageHub\SettingsTab\MessagetypesyncadminSettingsTab;
+use Base3\MessageHub\SettingsTab\MessagetypeadminSettingsTab;
 use Base3\MessageHub\SettingsTab\MessagevariantadminSettingsTab;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -38,7 +38,7 @@ final class MessageHubFeatureSettingsTabsTest extends TestCase {
 		[MessagehubdashboardSettingsTab::class, 'messagehubdashboarddisplay', 10],
 		[MessagetemplateadminSettingsTab::class, 'messagetemplateadmindisplay', 20],
 		[MessagevariantadminSettingsTab::class, 'messagevariantadmindisplay', 30],
-		[MessagetypesyncadminSettingsTab::class, 'messagetypesyncadmindisplay', 40],
+		[MessagetypeadminSettingsTab::class, 'messagetypeadmindisplay', 40],
 		[MessagequeueadminSettingsTab::class, 'messagequeueadmindisplay', 50],
 		[MessagedeliverylogadminSettingsTab::class, 'messagedeliverylogadmindisplay', 60],
 		[MessagetransportadminSettingsTab::class, 'messagetransportadmindisplay', 70]

@@ -19,14 +19,14 @@ namespace Base3\MessageHub\SettingsTab;
 
 use Base3\UiFoundation\Settings\AbstractFeatureSettingsTab;
 
-final class MessagetypesyncadminSettingsTab extends AbstractFeatureSettingsTab {
+final class MessagetypeadminSettingsTab extends AbstractFeatureSettingsTab {
 
 	public function getParentTabName(): ?string {
 		return 'messagingsettingstab';
 	}
 
 	public function getDisplayName(): ?string {
-		return 'messagetypesyncadmindisplay';
+		return 'messagetypeadmindisplay';
 	}
 
 	public function getOrder(): int {

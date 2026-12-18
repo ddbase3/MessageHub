@@ -31,6 +31,10 @@ abstract class AbstractMessageTransport {
 		protected readonly ILogger $logger
 	) {}
 
+	public function personalDestination(): string { return ''; }
+
+	public function acceptsFiles(): bool { return false; }
+
 	protected function isEnabled(array $settings): bool {
 		return $this->readBool($settings, 'enabled', false);
 	}
@@ -172,25 +176,27 @@ abstract class AbstractMessageTransport {
 		}
 
 		$parts = [];
-		while($value !== '') {
-			if(function_exists('mb_strlen') && function_exists('mb_substr')) {
-				if(mb_strlen($value, 'UTF-8') <= $maximumLength) {
-					$parts[] = $value;
-					break;
-				}
-
-				$parts[] = mb_substr($value, 0, $maximumLength, 'UTF-8');
-				$value = ltrim(mb_substr($value, $maximumLength, null, 'UTF-8'));
-				continue;
-			}
-
-			if(strlen($value) <= $maximumLength) {
+		$multi = function_exists('mb_strlen') && function_exists('mb_substr');
+		while ($value !== '') {
+			$part = $multi ? mb_substr($value, 0, $maximumLength, 'UTF-8') : substr($value, 0, $maximumLength);
+			$end = strlen($part);
+			if ($end === strlen($value)) {
 				$parts[] = $value;
 				break;
 			}
-
-			$parts[] = substr($value, 0, $maximumLength);
-			$value = ltrim(substr($value, $maximumLength));
+			// A document URL on its own line must remain clickable in a single part.
+			$start = strrpos($part, "\n");
+			$start = $start === false ? 0 : $start + 1;
+			if (substr($value, $start, 8) === 'https://' && $end > $start
+				&& strcspn($value, " \n\t\r", $start) > $end - $start) {
+				if ($start === 0) {
+					throw new \LengthException('URL exceeds the transport message size.');
+				}
+				$end = $start;
+				$part = rtrim(substr($value, 0, $end));
+			}
+			$parts[] = $part;
+			$value = ltrim(substr($value, $end));
 		}
 
 		return $parts;

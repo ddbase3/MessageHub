@@ -68,6 +68,9 @@ trait AdminDisplayTrait {
 
 
 	private function listPageFromRows(array $rows, array $request): array {
+		if (isset($request['ids'])) {
+			$rows = array_filter($rows, static fn($row) => in_array($row['id'], $request['ids'], true));
+		}
 		$rows = $this->filterListRows($rows, $request);
 		$this->sortListRows($rows, $request);
 

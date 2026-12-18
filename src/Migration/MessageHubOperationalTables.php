@@ -15,61 +15,24 @@
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
-namespace Base3\MessageHub\Repository;
+namespace Base3\MessageHub\Migration;
+
+use Base3\CoreFoundation\Migration\Api\IDatabaseMigration;
 
 use Base3\CoreFoundation\Database\Api\IDatabase;
 
-final class DatabaseSchema {
+final class MessageHubOperationalTables implements IDatabaseMigration {
 
-	private bool $done = false;
+	public static function getName(): string { return 'messagehuboperationaltables'; }
+	public function getVersion(): string { return '001'; }
+	public function getDescription(): string { return 'Create queue and delivery storage'; }
 
 	public function __construct(
 		private readonly IDatabase $database
 	) {}
 
-	public function ensureTables(): void {
-		if($this->done) {
-			return;
-		}
-
+	public function up(): void {
 		$this->database->connect();
-
-		$this->database->nonQuery("
-			CREATE TABLE IF NOT EXISTS base3_messaging_templates (
-				id VARCHAR(80) NOT NULL PRIMARY KEY,
-				type_name VARCHAR(160) NOT NULL,
-				label VARCHAR(255) NOT NULL,
-				description TEXT NULL,
-				scope_type VARCHAR(40) NOT NULL DEFAULT 'global',
-				scope_id VARCHAR(160) NOT NULL DEFAULT '',
-				default_transport VARCHAR(80) NOT NULL DEFAULT '',
-				enabled TINYINT(1) NOT NULL DEFAULT 1,
-				created_at DATETIME NOT NULL,
-				updated_at DATETIME NOT NULL,
-				UNIQUE KEY uq_base3_msg_tpl_type_scope (type_name, scope_type, scope_id),
-				KEY idx_base3_msg_tpl_enabled (enabled, type_name)
-			)
-		");
-
-		$this->database->nonQuery("
-			CREATE TABLE IF NOT EXISTS base3_messaging_variants (
-				id VARCHAR(80) NOT NULL PRIMARY KEY,
-				template_id VARCHAR(80) NOT NULL,
-				language VARCHAR(12) NOT NULL DEFAULT 'en',
-				subject VARCHAR(255) NOT NULL,
-				body_text LONGTEXT NOT NULL,
-				body_html LONGTEXT NULL,
-				fallback_flag TINYINT(1) NOT NULL DEFAULT 0,
-				enabled TINYINT(1) NOT NULL DEFAULT 1,
-				created_at DATETIME NOT NULL,
-				updated_at DATETIME NOT NULL,
-				UNIQUE KEY uq_base3_msg_var_tpl_lang (template_id, language),
-				KEY idx_base3_msg_var_enabled (enabled, language),
-				KEY idx_base3_msg_var_fallback (template_id, fallback_flag)
-			)
-		");
-
-		$this->ensureVariantFallbackColumn();
 
 		$this->database->nonQuery("
 			CREATE TABLE IF NOT EXISTS base3_messaging_queue (
@@ -93,6 +56,9 @@ final class DatabaseSchema {
 				KEY idx_base3_msg_queue_transport (transport_name)
 			)
 		");
+		if ($this->database->isError()) {
+			throw new \Base3\CoreFoundation\Migration\Exception\MigrationException('MessageHub table creation failed.');
+		}
 
 		$this->database->nonQuery("
 			CREATE TABLE IF NOT EXISTS base3_messaging_deliveries (
@@ -114,6 +80,9 @@ final class DatabaseSchema {
 				KEY idx_base3_msg_del_type (type_name)
 			)
 		");
+		if ($this->database->isError()) {
+			throw new \Base3\CoreFoundation\Migration\Exception\MigrationException('MessageHub table creation failed.');
+		}
 
 		$this->database->nonQuery("
 			CREATE TABLE IF NOT EXISTS base3_messaging_recipients (
@@ -126,6 +95,9 @@ final class DatabaseSchema {
 				KEY idx_base3_msg_rcp_address (address)
 			)
 		");
+		if ($this->database->isError()) {
+			throw new \Base3\CoreFoundation\Migration\Exception\MigrationException('MessageHub table creation failed.');
+		}
 
 		$this->database->nonQuery("
 			CREATE TABLE IF NOT EXISTS base3_messaging_attachments (
@@ -139,21 +111,9 @@ final class DatabaseSchema {
 				KEY idx_base3_msg_att_delivery (delivery_id)
 			)
 		");
-
-		$this->done = true;
-	}
-
-	private function ensureVariantFallbackColumn(): void {
-		$column = $this->database->singleQuery("SHOW COLUMNS FROM base3_messaging_variants LIKE 'fallback_flag'");
-
-		if(!is_array($column)) {
-			$this->database->nonQuery("ALTER TABLE base3_messaging_variants ADD COLUMN fallback_flag TINYINT(1) NOT NULL DEFAULT 0 AFTER body_html");
+		if ($this->database->isError()) {
+			throw new \Base3\CoreFoundation\Migration\Exception\MigrationException('MessageHub table creation failed.');
 		}
 
-		$index = $this->database->singleQuery("SHOW INDEX FROM base3_messaging_variants WHERE Key_name='idx_base3_msg_var_fallback'");
-
-		if(!is_array($index)) {
-			$this->database->nonQuery("ALTER TABLE base3_messaging_variants ADD KEY idx_base3_msg_var_fallback (template_id, fallback_flag)");
-		}
 	}
 }

@@ -35,6 +35,8 @@ use Base3\UiFoundation\Api\IRichTextEditorDisplay;
 
 final class MessageVariantLanguagePathsTest extends TestCase {
 
+	use \Base3\MessageHub\Test\Fixture\VariantConfigurationFixture;
+
 	private function display(array $payload, IMessageVariantRepository $repository, ILanguage $language,
 		?IMvcView $view = null, ?IRichTextEditorDisplay $editor = null, ?IMessageIdGenerator $ids = null,
 		?IMessageTemplateRepository $templates = null, bool $allowed = true): MessageVariantAdminDisplay {
@@ -47,7 +49,7 @@ final class MessageVariantLanguagePathsTest extends TestCase {
 			$ids = $this->createStub(IMessageIdGenerator::class);
 			$ids->method('createId')->willReturn('var-generated');
 		}
-		return new MessageVariantAdminDisplay($request, $view ?? $this->createStub(IMvcView::class),
+		return new MessageVariantAdminDisplay($this->variantConfiguration(), $request, $view ?? $this->createStub(IMvcView::class),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$repository, $templates ?? $this->createStub(IMessageTemplateRepository::class), $ids,
 			$editor ?? $this->createStub(IRichTextEditorDisplay::class), $language, $auth);

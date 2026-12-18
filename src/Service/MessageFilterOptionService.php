@@ -18,18 +18,12 @@
 namespace Base3\MessageHub\Service;
 
 use Base3\CoreFoundation\Database\Api\IDatabase;
-use Base3\MessageHub\Repository\DatabaseSchema;
 
 final class MessageFilterOptionService {
 
 	public function __construct(
 		private readonly IDatabase $database,
-		private readonly DatabaseSchema $schema
 	) {}
-
-	public function getTemplateTransportOptions(): array {
-		return $this->getDistinctValues('base3_messaging_templates', 'default_transport');
-	}
 
 	public function getQueueTransportOptions(): array {
 		return $this->getDistinctValues('base3_messaging_queue', 'transport_name');
@@ -48,7 +42,7 @@ final class MessageFilterOptionService {
 	}
 
 	private function getDistinctValues(string $table, string $column): array {
-		$this->schema->ensureTables();
+		$this->database->connect();
 		$rows = $this->database->multiQuery(
 			'SELECT DISTINCT ' . $column . ' AS value FROM ' . $table .
 			' WHERE ' . $column . " IS NOT NULL AND " . $column . " <> '' ORDER BY " . $column . ' ASC'

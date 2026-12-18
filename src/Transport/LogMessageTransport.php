@@ -40,6 +40,10 @@ final class LogMessageTransport implements IMessageTransport {
 		return 'No delivery settings required.';
 	}
 
+	public function personalDestination(): string { return ''; }
+
+	public function acceptsFiles(): bool { return false; }
+
 	public function supports(Message $message, array $settings = []): bool {
 		return true;
 	}

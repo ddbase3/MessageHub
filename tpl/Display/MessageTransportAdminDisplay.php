@@ -686,15 +686,15 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 			info: { zone: 'statusZone', order: 10, displayMode: 'loaded' }, actionStatus: { zone: 'statusZone', element: document.querySelector('#messagehub-transport-output') },
 			infiniteScroll: { threshold: 180, pageSize: BATCH_SIZE, containerSelector: '.mg-table-scroll' },
 			rowActions: { items: [
-				{ key: 'default', label: tr('set_as_default', 'Set as default'), async onClick(context) { await postJson({ mode: 'save-default', default_transport: context.row.name }); await refreshGrid(); log(tr('default_transport_set', 'Default transport set to {transport}.', { transport: context.row.name })); } },
-				{ key: 'toggle-enabled', label: tr('toggle_enabled', 'Toggle enabled'), async onClick(context) {
+				{ key: 'default', icon: 'check-circle-fill', label: tr('set_as_default', 'Set as default'), async onClick(context) { await postJson({ mode: 'save-default', default_transport: context.row.name }); await refreshGrid(); log(tr('default_transport_set', 'Default transport set to {transport}.', { transport: context.row.name })); } },
+				{ key: 'toggle-enabled', icon: 'arrow-repeat', label: tr('toggle_enabled', 'Toggle enabled'), async onClick(context) {
 					const enabled = String(context.row && context.row.is_enabled ? context.row.is_enabled : '0') !== '1';
 					await postJson({ mode: 'set-enabled', name: context.row.name, enabled });
 					await refreshGrid();
 					log(enabled ? tr('enabled_transport', 'Enabled {transport}.', { transport: context.row.name }) : tr('disabled_transport', 'Disabled {transport}.', { transport: context.row.name }));
 				} },
-				{ key: 'settings', label: tr('edit_settings', 'Edit settings'), onClick(context) { openSettingsEditor(context.row); } },
-				{ key: 'reset-settings', label: tr('reset_settings', 'Reset settings'), async onClick(context) {
+				{ key: 'settings', icon: 'gear', label: tr('edit_settings', 'Edit settings'), onClick(context) { openSettingsEditor(context.row); } },
+				{ key: 'reset-settings', icon: 'arrow-counterclockwise', label: tr('reset_settings', 'Reset settings'), async onClick(context) {
 					if(!window.confirm(tr('reset_settings_confirm', 'Reset all stored settings for {transport}?', { transport: context.row.name }))) {
 						return;
 					}

@@ -33,9 +33,8 @@ use Base3\MessageHub\Display\MessageHubDashboardDisplay;
 use Base3\MessageHub\Display\MessageQueueAdminDisplay;
 use Base3\MessageHub\Display\MessageTemplateAdminDisplay;
 use Base3\MessageHub\Display\MessageTransportAdminDisplay;
-use Base3\MessageHub\Display\MessageTypeSyncAdminDisplay;
+use Base3\MessageHub\Display\MessageTypeAdminDisplay;
 use Base3\MessageHub\Display\MessageVariantAdminDisplay;
-use Base3\MessageHub\Repository\DatabaseSchema;
 use Base3\MessageHub\Service\MessageDeliveryService;
 use Base3\MessageHub\Service\MessageFilterOptionService;
 use Base3\MessagingFoundation\Api\IMessageDeliveryRepository;
@@ -43,12 +42,16 @@ use Base3\MessagingFoundation\Api\IMessageIdGenerator;
 use Base3\MessagingFoundation\Api\IMessageQueueRepository;
 use Base3\MessagingFoundation\Api\IMessageTemplateRepository;
 use Base3\MessagingFoundation\Api\IMessageTransportRegistry;
-use Base3\MessagingFoundation\Api\IMessageTypeSynchronizationService;
+use Base3\MessageHub\Service\MessageConfiguration;
 use Base3\MessagingFoundation\Api\IMessageVariantRepository;
 use PHPUnit\Framework\TestCase;
 use Base3\UiFoundation\Api\IRichTextEditorDisplay;
 
 final class MessageHubHtmlRenderingTest extends TestCase {
+
+	use \Base3\MessageHub\Test\Fixture\VariantConfigurationFixture;
+
+	use \Base3\MessageHub\Test\Fixture\NotificationFixture;
 
 	private function view(string $template): IMvcView {
 		$view = $this->createMock(IMvcView::class);
@@ -66,11 +69,11 @@ final class MessageHubHtmlRenderingTest extends TestCase {
 
 	private function filterOptions(): MessageFilterOptionService {
 		$db = $this->createStub(IDatabase::class);
-		return new MessageFilterOptionService($db, new DatabaseSchema($db));
+		return new MessageFilterOptionService($db);
 	}
 
 	private function deliveryService(): MessageDeliveryService {
-		return new MessageDeliveryService(
+		return new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), 
 			$this->createStub(IMessageTransportRegistry::class),
 			$this->createStub(IMessageDeliveryRepository::class),
 			$this->createStub(IMessageQueueRepository::class),
@@ -124,19 +127,19 @@ final class MessageHubHtmlRenderingTest extends TestCase {
 		$editor->method('getOutput')->willReturn('<textarea></textarea>');
 		$language = $this->createStub(ILanguage::class);
 		$language->method('getLanguage')->willReturn('de');
-		$display = new MessageVariantAdminDisplay($this->createStub(IRequest::class), $this->view('Display/MessageVariantAdminDisplay.php'),
+		$display = new MessageVariantAdminDisplay($this->variantConfiguration(), $this->createStub(IRequest::class), $this->view('Display/MessageVariantAdminDisplay.php'),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$this->createStub(IMessageVariantRepository::class), $this->createStub(IMessageTemplateRepository::class),
 			$this->createStub(IMessageIdGenerator::class), $editor, $language, $this->authorization());
 		self::assertSame('rendered html', $display->getOutput());
 	}
 
-	public function testTypeSynchronizationDisplayRendersProviderListThroughExistingView(): void {
+	public function testTypeDefinitionDisplayRendersProviderListThroughExistingView(): void {
 		$language = $this->createStub(ILanguage::class);
 		$language->method('getLanguage')->willReturn('de');
-		$display = new MessageTypeSyncAdminDisplay($this->createStub(IRequest::class), $this->view('Display/MessageTypeSyncAdminDisplay.php'),
+		$display = new MessageTypeAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->createStub(IRequest::class), $this->view('Display/MessageTypeAdminDisplay.php'),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
-			$this->createStub(IMessageTypeSynchronizationService::class), $language, $this->authorization());
+			new MessageConfiguration($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->createStub(\Base3\CoreFoundation\Settings\Api\ISettingsStore::class), new \Base3\CoreFoundation\Settings\FixedSettingsDefinitionAvailability()), $this->authorization());
 		self::assertSame('rendered html', $display->getOutput());
 	}
 }

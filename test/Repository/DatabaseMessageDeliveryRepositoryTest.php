@@ -19,7 +19,6 @@ namespace Base3\MessageHub\Test\Repository;
 
 use Base3\CoreFoundation\Database\Api\IDatabase;
 use Base3\MessageHub\Repository\DatabaseMessageDeliveryRepository;
-use Base3\MessageHub\Repository\DatabaseSchema;
 use Base3\MessagingFoundation\Api\IMessageIdGenerator;
 use Base3\MessagingFoundation\Dto\Message;
 use Base3\MessagingFoundation\Dto\MessageAddress;
@@ -33,7 +32,7 @@ final class DatabaseMessageDeliveryRepositoryTest extends TestCase {
 	private function repository(IDatabase $db): DatabaseMessageDeliveryRepository {
 		$ids = $this->createStub(IMessageIdGenerator::class);
 		$ids->method('createId')->willReturnCallback(static fn(string $prefix): string => $prefix . '-1');
-		return new DatabaseMessageDeliveryRepository($db, new DatabaseSchema($db), $ids);
+		return new DatabaseMessageDeliveryRepository($db, $ids);
 	}
 
 	private function db(array &$writes): IDatabase {

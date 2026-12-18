@@ -25,7 +25,6 @@ use Base3\CoreFoundation\Authorization\Dto\AuthorizationDecision;
 use Base3\CoreFoundation\Database\Api\IDatabase;
 use Base3\CoreFoundation\LinkTarget\Api\ILinkTargetService;
 use Base3\MessageHub\Display\MessageDeliveryLogAdminDisplay;
-use Base3\MessageHub\Repository\DatabaseSchema;
 use Base3\MessageHub\Service\MessageFilterOptionService;
 use Base3\MessagingFoundation\Api\IMessageDeliveryRepository;
 use PHPUnit\Framework\TestCase;
@@ -41,7 +40,7 @@ final class MessageDeliveryLogAdminDisplayTest extends TestCase {
 		$db = $this->createStub(IDatabase::class);
 		return new MessageDeliveryLogAdminDisplay($request, $this->createStub(IMvcView::class),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
-			$repository, new MessageFilterOptionService($db, new DatabaseSchema($db)), $auth);
+			$repository, new MessageFilterOptionService($db), $auth);
 	}
 
 	public function testDetailsReportPresentAndMissingDelivery(): void {

@@ -44,6 +44,8 @@ final class TelegramMessageTransport extends AbstractHttpMessageTransport implem
 		]);
 	}
 
+	public function personalDestination(): string { return 'chat'; }
+
 	public function supports(Message $message, array $settings = []): bool {
 		return function_exists('curl_init') && $message->getAttachments() === [];
 	}
@@ -146,6 +148,7 @@ final class TelegramMessageTransport extends AbstractHttpMessageTransport implem
 		return [
 			'type' => 'object',
 			'properties' => [
+				'verified_destinations' => ['type' => 'string'],
 				'enabled' => ['type' => 'boolean', 'default' => false],
 				'api_base_url' => ['type' => 'string'],
 				'bot_token' => ['description' => 'ConfigValue definition or fixed secret'],

@@ -50,6 +50,10 @@ final class SmtpMessageTransport extends AbstractMessageTransport implements IMe
 		]);
 	}
 
+	public function personalDestination(): string { return 'email'; }
+
+	public function acceptsFiles(): bool { return true; }
+
 	public function supports(Message $message, array $settings = []): bool {
 		return function_exists('stream_socket_client');
 	}

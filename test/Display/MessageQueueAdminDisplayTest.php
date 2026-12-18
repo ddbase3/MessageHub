@@ -27,7 +27,6 @@ use Base3\CoreFoundation\Event\Api\IEventManager;
 use Base3\CoreFoundation\LinkTarget\Api\ILinkTargetService;
 use Base3\CoreFoundation\Logger\Api\ILogger;
 use Base3\MessageHub\Display\MessageQueueAdminDisplay;
-use Base3\MessageHub\Repository\DatabaseSchema;
 use Base3\MessageHub\Service\MessageDeliveryService;
 use Base3\MessageHub\Service\MessageFilterOptionService;
 use Base3\MessagingFoundation\Api\IMessageDeliveryRepository;
@@ -37,16 +36,18 @@ use PHPUnit\Framework\TestCase;
 
 final class MessageQueueAdminDisplayTest extends TestCase {
 
+	use \Base3\MessageHub\Test\Fixture\NotificationFixture;
+
 	private function display(array $payload, IMessageQueueRepository $queue, bool $allowed = true): MessageQueueAdminDisplay {
 		$request = $this->createStub(IRequest::class);
 		$request->method('getJsonBody')->willReturn($payload);
 		$authorization = $this->createStub(IAuthorizationService::class);
 		$authorization->method('getDefaultAuthority')->willReturn('base3');
 		$authorization->method('decide')->willReturn($allowed ? AuthorizationDecision::allow() : AuthorizationDecision::deny());
-		$delivery = new MessageDeliveryService($this->createStub(IMessageTransportRegistry::class),
+		$delivery = new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->createStub(IMessageTransportRegistry::class),
 			$this->createStub(IMessageDeliveryRepository::class), $queue, $this->createStub(IEventManager::class), $this->createStub(ILogger::class));
 		$db = $this->createStub(IDatabase::class);
-		$filter = new MessageFilterOptionService($db, new DatabaseSchema($db));
+		$filter = new MessageFilterOptionService($db);
 		return new MessageQueueAdminDisplay($request, $this->createStub(IMvcView::class),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$queue, $delivery, $filter, $authorization);

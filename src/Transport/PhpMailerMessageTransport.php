@@ -63,6 +63,10 @@ final class PhpMailerMessageTransport extends AbstractMessageTransport implement
 		return $this->createSummary($summary);
 	}
 
+	public function personalDestination(): string { return 'email'; }
+
+	public function acceptsFiles(): bool { return true; }
+
 	public function supports(Message $message, array $settings = []): bool {
 		return class_exists(PHPMailer::class);
 	}

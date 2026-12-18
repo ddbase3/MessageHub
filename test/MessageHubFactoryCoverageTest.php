@@ -26,9 +26,8 @@ use Base3\CoreFoundation\Settings\Api\ISettingsStore;
 use Base3\MessageHub\MessageHubPlugin;
 use Base3\MessageHub\Repository\DatabaseMessageDeliveryRepository;
 use Base3\MessageHub\Repository\DatabaseMessageQueueRepository;
-use Base3\MessageHub\Repository\DatabaseMessageTemplateRepository;
-use Base3\MessageHub\Repository\DatabaseMessageVariantRepository;
-use Base3\MessageHub\Repository\DatabaseSchema;
+use Base3\MessageHub\Repository\SettingsMessageTemplateRepository;
+use Base3\MessageHub\Repository\SettingsMessageVariantRepository;
 use Base3\MessageHub\Service\MessageDeliveryService;
 use Base3\MessageHub\Service\MessageFilterOptionService;
 use Base3\MessageHub\Service\MessageIdGenerator;
@@ -36,7 +35,7 @@ use Base3\MessageHub\Service\MessageQueueService;
 use Base3\MessageHub\Service\MessageRenderer;
 use Base3\MessageHub\Service\MessageService;
 use Base3\MessageHub\Service\MessageTransportRegistry;
-use Base3\MessageHub\Service\MessageTypeSynchronizationService;
+use Base3\MessageHub\Service\MessageConfiguration;
 use Base3\MessagingFoundation\Api\IMessageDeliveryRepository;
 use Base3\MessagingFoundation\Api\IMessageIdGenerator;
 use Base3\MessagingFoundation\Api\IMessageQueueRepository;
@@ -45,7 +44,6 @@ use Base3\MessagingFoundation\Api\IMessageRenderer;
 use Base3\MessagingFoundation\Api\IMessageService;
 use Base3\MessagingFoundation\Api\IMessageTemplateRepository;
 use Base3\MessagingFoundation\Api\IMessageTransportRegistry;
-use Base3\MessagingFoundation\Api\IMessageTypeSynchronizationService;
 use Base3\MessagingFoundation\Api\IMessageVariantRepository;
 use PHPUnit\Framework\TestCase;
 
@@ -54,6 +52,9 @@ final class MessageHubFactoryCoverageTest extends TestCase {
 	public function testEveryRegisteredFactoryConstructsItsOwnedServiceWithFrameworkContracts(): void {
 		$definitions = [];
 		$services = [
+			\Base3\CoreFoundation\Usermanager\Api\IUsermanager::class => $this->createStub(\Base3\CoreFoundation\Usermanager\Api\IUsermanager::class),
+			\Base3\CoreFoundation\Authorization\Api\IAuthorizationService::class => $this->createStub(\Base3\CoreFoundation\Authorization\Api\IAuthorizationService::class),
+			\Base3\CoreFoundation\Settings\FixedSettingsDefinitionAvailability::class => new \Base3\CoreFoundation\Settings\FixedSettingsDefinitionAvailability(),
 			IDatabase::class => $this->createStub(IDatabase::class),
 			IClassMap::class => $this->createStub(IClassMap::class),
 			ISettingsStore::class => $this->createStub(ISettingsStore::class),
@@ -61,9 +62,14 @@ final class MessageHubFactoryCoverageTest extends TestCase {
 			ILogger::class => $this->createStub(ILogger::class)
 		];
 		$container = $this->createMock(IContainer::class);
-		$container->expects(self::exactly(14))->method('set')->willReturnCallback(
+		$container->expects(self::exactly(16))->method('set')->willReturnCallback(
 			static function(string $key, mixed $definition, int $flags) use (&$definitions, $container): IContainer {
 				$definitions[$key] = $definition;
+				if ($key === \Base3\MessagingFoundation\Api\IUnreadMessageCount::class) {
+					self::assertSame(IContainer::ALIAS | IContainer::NOOVERWRITE, $flags);
+					self::assertSame(\Base3\MessageHub\Repository\DatabaseMessageInbox::class, $definition);
+					return $container;
+				}
 				self::assertSame(IContainer::SHARED | ($key === MessageHubPlugin::getName() ? 0 : IContainer::NOOVERWRITE), $flags);
 				return $container;
 			}
@@ -78,16 +84,17 @@ final class MessageHubFactoryCoverageTest extends TestCase {
 		self::assertSame($plugin, $definitions[MessageHubPlugin::getName()]);
 
 		$expected = [
-			DatabaseSchema::class => DatabaseSchema::class,
+			MessageConfiguration::class => MessageConfiguration::class,
 			IMessageIdGenerator::class => MessageIdGenerator::class,
 			MessageFilterOptionService::class => MessageFilterOptionService::class,
-			IMessageTemplateRepository::class => DatabaseMessageTemplateRepository::class,
-			IMessageVariantRepository::class => DatabaseMessageVariantRepository::class,
+			IMessageTemplateRepository::class => SettingsMessageTemplateRepository::class,
+			IMessageVariantRepository::class => SettingsMessageVariantRepository::class,
 			IMessageQueueRepository::class => DatabaseMessageQueueRepository::class,
 			IMessageDeliveryRepository::class => DatabaseMessageDeliveryRepository::class,
 			IMessageRenderer::class => MessageRenderer::class,
 			IMessageTransportRegistry::class => MessageTransportRegistry::class,
-			IMessageTypeSynchronizationService::class => MessageTypeSynchronizationService::class,
+			\Base3\MessageHub\Service\NotificationPreferences::class => \Base3\MessageHub\Service\NotificationPreferences::class,
+			\Base3\MessageHub\Repository\DatabaseMessageInbox::class => \Base3\MessageHub\Repository\DatabaseMessageInbox::class,
 			MessageDeliveryService::class => MessageDeliveryService::class,
 			IMessageQueueService::class => MessageQueueService::class,
 			IMessageService::class => MessageService::class
@@ -98,6 +105,8 @@ final class MessageHubFactoryCoverageTest extends TestCase {
 			self::assertInstanceOf($class, $instance, $key);
 			$services[$key] = $instance;
 		}
-		self::assertCount(14, $definitions);
+		$count = \Base3\MessagingFoundation\Api\IUnreadMessageCount::class;
+		self::assertInstanceOf($count, $services[$definitions[$count]]);
+		self::assertCount(16, $definitions);
 	}
 }

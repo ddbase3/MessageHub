@@ -8,7 +8,7 @@ The actual data processed depends on the messages created by consumer plugins an
 
 MessageHub currently provides:
 
-- database-backed message templates and variants
+- fixed definitions and SettingsStore changes
 - database-backed queue persistence
 - database-backed delivery records
 - recipient and attachment metadata persistence
@@ -20,7 +20,7 @@ MessageHub currently provides:
 - operational logging
 - worker jobs
 - administration displays
-- message type synchronization
+- message definition discovery
 
 Because MessageHub is an implementation plugin, installing and using it can create persistent copies of message content.
 
@@ -29,15 +29,22 @@ Because MessageHub is an implementation plugin, installing and using it can crea
 The default database implementation creates:
 
 ```text
-base3_messaging_templates
-base3_messaging_variants
 base3_messaging_queue
 base3_messaging_deliveries
 base3_messaging_recipients
 base3_messaging_attachments
 ```
 
-These tables are created on demand by the component.
+The existing database migration runner discovers MessageHubMigrationProvider.
+Step 001 creates operational tables. Step 002 inspects the two legacy configuration
+tables once. Manual templates and additional locales are imported. For fixed
+definitions only differences from the current defaults are stored, including
+previously supplied texts when they differ. Code owns the label and description.
+Old tables remain untouched for recovery and have no runtime readers.
+Conflicting target records, incomplete tables, duplicate defaults and orphan
+variants abort the import. Identical records permit retry after interruption.
+Back up the database, settings, migration ledger and plugin tree together before
+upgrading. Restore this consistent backup with workers stopped for rollback.
 
 ## Queue records contain the complete rendered message
 
@@ -341,7 +348,7 @@ Actions can include:
 - default transport changes
 - queue cancellation
 - manual queue processing
-- message type synchronization
+- message definition discovery
 
 If these routes are exposed in a browser-authenticated environment, the surrounding host must provide the appropriate request-forgery protection.
 
@@ -375,11 +382,9 @@ A consumer that inserts untrusted content into an HTML template should ensure th
 
 MessageHub also does not sanitize stored HTML variants before they are sent.
 
-## Message type synchronization
+## Message configuration and inbox
 
-Synchronization creates missing templates and variants from discoverable provider defaults. It does not overwrite existing customized template or variant content.
-
-This behavior avoids silently replacing administrator-edited content, but it also means obsolete or sensitive custom content remains stored until explicitly changed or deleted.
+Message types and built-in texts are discovered without writes. Administrator edits and manual locales persist in messaging_templates. Removing a definition does not erase its overrides. The administrator must remove obsolete overrides and the old SQL tables under the site's retention policy after the backup and rollback period.
 
 ## Events
 
@@ -463,3 +468,25 @@ The grid category and status indicators now use the shared local ModularGrid pre
 ## Administration grid presentation
 
 The manual Reload caption, control and identity icon do not change provider synchronization, recipients, storage or authorization. Reload still retrieves provider summaries only.
+
+## Referenced documents
+
+Source names, opaque references and filenames are serialized in queue data.
+The transport receives a URL, and mail transports also receive file bytes.
+Never include access tokens or sensitive identifiers in URLs. External
+services can retain links and request previews. File staging uses private
+temporary files with deletion in finally. Process termination can leave
+temporary data, so protect and clean the host temporary directory.
+Document retention, erasure and read authorization belong to the source.
+
+## Fixed message definitions
+
+The definition itself does not store user data. Custom text, additional locales and manual templates can contain personal data. MessageHub stores them in messaging_templates in the application SettingsStore until reset or removal. Include retained legacy data and backups in deletion reviews.
+
+## Personal delivery
+
+Step 003 creates base3_messaging_inbox. It stores subject, text, document links, type, queue ID, receipt and read times, archive state and a pseudonymous owner hash derived from authority, native ID and login. The same identity is used for messaging_preferences keys. Hashes are linkable. Account changes can leave old records inaccessible. The queue contains the original identifiers and delivery addresses. Administrators may hold confirmed numbers and private chat identifiers in messaging_transports. Restrict administrative, backup and database access accordingly.
+
+Only the signed-in authorized owner can read or mutate inbox entries through these displays. Mutations require a session token. Deleting a message removes the inbox copy only. Archive retains it. Reset removes the preference. No automated expiry or account purge is installed. Site operators must include settings, inbox, delivery records, logs, backups and legacy data in their erasure process. Clipboard and exported files leave platform control. Mail, SMS, Telegram and WhatsApp providers receive message content and recipient identifiers on chosen channels. Assess provider locations, transfers and retention before enabling each. HTTPS links are not access grants. Source owners enforce read access separately. Temporary attachments are removed in normal and exception paths. Process crashes can leave files for system cleanup.
+
+The optional website header uses the same authorized inbox count as the inbox list. After inbox refresh the grid exposes the number to same-document listeners. Base3Template may refresh that count on visible pages every minute. No message content is returned by that endpoint. Unrestricted templates offer all enabled personal channels with verified account targets. Only inherited defaults or an explicit selection are used for delivery.

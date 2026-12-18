@@ -39,6 +39,10 @@ final class NullMessageTransport implements IMessageTransport {
 			: 'Messages are discarded successfully.';
 	}
 
+	public function personalDestination(): string { return ''; }
+
+	public function acceptsFiles(): bool { return false; }
+
 	public function supports(Message $message, array $settings = []): bool {
 		return true;
 	}

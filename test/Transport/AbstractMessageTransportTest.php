@@ -33,6 +33,13 @@ final class AbstractMessageTransportTest extends TestCase {
 		return new MessageTransportProbe($resolver ?? $this->createStub(IConfigValueResolver::class), $logger ?? $this->createStub(ILogger::class));
 	}
 
+	public function testDocumentUrlStartsInNextPartWhenItWouldBeSplit(): void {
+		$url = 'https://example.org/a';
+		self::assertSame(['Example', $url], $this->probe()->inspectSplit("Example\n" . $url, 24));
+		$this->expectException(\LengthException::class);
+		$this->probe()->inspectSplit($url, 12);
+	}
+
 	public function testScalarSettingsAndBooleanNormalization(): void {
 		$probe = $this->probe();
 		foreach(['true', 'YES', ' on ', 1, true, 'enabled'] as $value) {

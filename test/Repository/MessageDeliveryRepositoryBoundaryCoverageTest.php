@@ -19,7 +19,6 @@ namespace Base3\MessageHub\Test\Repository;
 
 use Base3\CoreFoundation\Database\Api\IDatabase;
 use Base3\MessageHub\Repository\DatabaseMessageDeliveryRepository;
-use Base3\MessageHub\Repository\DatabaseSchema;
 use Base3\MessageHub\Service\MessageSerializer;
 use Base3\MessagingFoundation\Api\IMessageIdGenerator;
 use Base3\MessagingFoundation\Dto\Message;
@@ -45,7 +44,7 @@ final class MessageDeliveryRepositoryBoundaryCoverageTest extends TestCase {
 	private function repository(IDatabase $database): DatabaseMessageDeliveryRepository {
 		$generator = $this->createStub(IMessageIdGenerator::class);
 		$generator->method('createId')->willReturnCallback(static fn(string $prefix): string => $prefix . '-123');
-		return new DatabaseMessageDeliveryRepository($database, new DatabaseSchema($database), $generator);
+		return new DatabaseMessageDeliveryRepository($database, $generator);
 	}
 
 	public function testDetailIncludesStoredMessageResultRecipientsAndAttachments(): void {

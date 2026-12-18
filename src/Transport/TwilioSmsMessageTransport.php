@@ -48,6 +48,8 @@ final class TwilioSmsMessageTransport extends AbstractHttpMessageTransport imple
 		]);
 	}
 
+	public function personalDestination(): string { return 'phone'; }
+
 	public function supports(Message $message, array $settings = []): bool {
 		return function_exists('curl_init') && $message->getAttachments() === [];
 	}
@@ -137,6 +139,7 @@ final class TwilioSmsMessageTransport extends AbstractHttpMessageTransport imple
 		return [
 			'type' => 'object',
 			'properties' => [
+				'verified_destinations' => ['type' => 'string'],
 				'enabled' => ['type' => 'boolean', 'default' => false],
 				'account_sid' => ['type' => 'string'],
 				'auth_token' => ['description' => 'ConfigValue definition or fixed secret'],

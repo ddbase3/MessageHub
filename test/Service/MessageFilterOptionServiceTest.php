@@ -18,7 +18,6 @@
 namespace Base3\MessageHub\Test\Service;
 
 use Base3\CoreFoundation\Database\Api\IDatabase;
-use Base3\MessageHub\Repository\DatabaseSchema;
 use Base3\MessageHub\Service\MessageFilterOptionService;
 use PHPUnit\Framework\TestCase;
 
@@ -32,14 +31,14 @@ final class MessageFilterOptionServiceTest extends TestCase {
 			$queries[] = $sql;
 			return [['value' => ' beta '], ['value' => ''], ['value' => 'alpha'], ['invalid' => '']];
 		});
-		$service = new MessageFilterOptionService($database, new DatabaseSchema($database));
-		self::assertSame([['value' => 'beta', 'label' => 'beta'], ['value' => 'alpha', 'label' => 'alpha']], $service->getTemplateTransportOptions());
-		$service->getQueueTransportOptions();
+		$service = new MessageFilterOptionService($database);
+		self::assertSame([['value' => 'beta', 'label' => 'beta'], ['value' => 'alpha', 'label' => 'alpha']], $service->getQueueTransportOptions());
+		
 		$service->getQueueTypeOptions();
 		$service->getDeliveryTransportOptions();
 		$service->getDeliveryTypeOptions();
-		self::assertCount(5, $queries);
-		foreach(['base3_messaging_templates|default_transport', 'base3_messaging_queue|transport_name',
+		self::assertCount(4, $queries);
+		foreach(['base3_messaging_queue|transport_name',
 			'base3_messaging_queue|type_name', 'base3_messaging_deliveries|transport_name',
 			'base3_messaging_deliveries|type_name'] as $i => $expected) {
 			[$table, $column] = explode('|', $expected);

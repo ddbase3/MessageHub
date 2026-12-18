@@ -42,6 +42,8 @@ final class WhatsAppCloudMessageTransport extends AbstractHttpMessageTransport i
 		]);
 	}
 
+	public function personalDestination(): string { return 'phone'; }
+
 	public function supports(Message $message, array $settings = []): bool {
 		return function_exists('curl_init') && $message->getAttachments() === [];
 	}
@@ -142,6 +144,7 @@ final class WhatsAppCloudMessageTransport extends AbstractHttpMessageTransport i
 		return [
 			'type' => 'object',
 			'properties' => [
+				'verified_destinations' => ['type' => 'string'],
 				'enabled' => ['type' => 'boolean', 'default' => false],
 				'api_base_url' => ['type' => 'string'],
 				'api_version' => ['type' => 'string', 'description' => 'Meta Graph API version, for example vXX.X'],

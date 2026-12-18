@@ -16,6 +16,7 @@
 	"dependencies": {
 		"CoreFoundation": ">=5.0.0",
 		"MessagingFoundation": ">=5.0.0",
+		"ResourceFoundation": ">=5.0.0",
 		"UiFoundation": ">=5.0.0"
 	}
 }

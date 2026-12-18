@@ -29,16 +29,16 @@ use Base3\MessagingFoundation\Api\IMessageIdGenerator;
 use Base3\MessagingFoundation\Api\IMessageQueueRepository;
 use Base3\MessagingFoundation\Api\IMessageQueueService;
 use Base3\MessagingFoundation\Api\IMessageRenderer;
+use Base3\MessagingFoundation\Api\IUnreadMessageCount;
 use Base3\MessagingFoundation\Api\IMessageService;
 use Base3\MessagingFoundation\Api\IMessageTemplateRepository;
 use Base3\MessagingFoundation\Api\IMessageTransportRegistry;
-use Base3\MessagingFoundation\Api\IMessageTypeSynchronizationService;
+use Base3\CoreFoundation\Settings\FixedSettingsDefinitionAvailability;
 use Base3\MessagingFoundation\Api\IMessageVariantRepository;
 use Base3\MessageHub\Repository\DatabaseMessageDeliveryRepository;
 use Base3\MessageHub\Repository\DatabaseMessageQueueRepository;
-use Base3\MessageHub\Repository\DatabaseMessageTemplateRepository;
-use Base3\MessageHub\Repository\DatabaseMessageVariantRepository;
-use Base3\MessageHub\Repository\DatabaseSchema;
+use Base3\MessageHub\Repository\SettingsMessageTemplateRepository;
+use Base3\MessageHub\Repository\SettingsMessageVariantRepository;
 use Base3\MessageHub\Service\MessageDeliveryService;
 use Base3\MessageHub\Service\MessageFilterOptionService;
 use Base3\MessageHub\Service\MessageIdGenerator;
@@ -46,7 +46,11 @@ use Base3\MessageHub\Service\MessageQueueService;
 use Base3\MessageHub\Service\MessageRenderer;
 use Base3\MessageHub\Service\MessageService;
 use Base3\MessageHub\Service\MessageTransportRegistry;
-use Base3\MessageHub\Service\MessageTypeSynchronizationService;
+use Base3\MessageHub\Service\MessageConfiguration;
+use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
+use Base3\CoreFoundation\Usermanager\Api\IUsermanager;
+use Base3\MessageHub\Service\NotificationPreferences;
+use Base3\MessageHub\Repository\DatabaseMessageInbox;
 
 final class MessageHubPlugin implements IPlugin {
 
@@ -61,30 +65,25 @@ final class MessageHubPlugin implements IPlugin {
 	public function init() {
 		$this->container
 			->set(self::getName(), $this, IContainer::SHARED)
-			->set(DatabaseSchema::class, fn($c) => new DatabaseSchema($c->get(IDatabase::class)), IContainer::SHARED | IContainer::NOOVERWRITE)
 			->set(IMessageIdGenerator::class, fn() => new MessageIdGenerator(), IContainer::SHARED | IContainer::NOOVERWRITE)
 			->set(MessageFilterOptionService::class, fn($c) => new MessageFilterOptionService(
 				$c->get(IDatabase::class),
-				$c->get(DatabaseSchema::class)
 			), IContainer::SHARED | IContainer::NOOVERWRITE)
-			->set(IMessageTemplateRepository::class, fn($c) => new DatabaseMessageTemplateRepository(
-				$c->get(IDatabase::class),
-				$c->get(DatabaseSchema::class),
-				$c->get(IMessageIdGenerator::class)
+			->set(MessageConfiguration::class, fn($c) => new MessageConfiguration(
+				$c->get(IClassMap::class), $c->get(ISettingsStore::class), $c->get(FixedSettingsDefinitionAvailability::class)
 			), IContainer::SHARED | IContainer::NOOVERWRITE)
-			->set(IMessageVariantRepository::class, fn($c) => new DatabaseMessageVariantRepository(
-				$c->get(IDatabase::class),
-				$c->get(DatabaseSchema::class),
-				$c->get(IMessageIdGenerator::class)
+			->set(IMessageTemplateRepository::class, fn($c) => new SettingsMessageTemplateRepository(
+				$c->get(MessageConfiguration::class)
+			), IContainer::SHARED | IContainer::NOOVERWRITE)
+			->set(IMessageVariantRepository::class, fn($c) => new SettingsMessageVariantRepository(
+				$c->get(MessageConfiguration::class)
 			), IContainer::SHARED | IContainer::NOOVERWRITE)
 			->set(IMessageQueueRepository::class, fn($c) => new DatabaseMessageQueueRepository(
 				$c->get(IDatabase::class),
-				$c->get(DatabaseSchema::class),
 				$c->get(IMessageIdGenerator::class)
 			), IContainer::SHARED | IContainer::NOOVERWRITE)
 			->set(IMessageDeliveryRepository::class, fn($c) => new DatabaseMessageDeliveryRepository(
 				$c->get(IDatabase::class),
-				$c->get(DatabaseSchema::class),
 				$c->get(IMessageIdGenerator::class)
 			), IContainer::SHARED | IContainer::NOOVERWRITE)
 			->set(IMessageRenderer::class, fn($c) => new MessageRenderer(
@@ -95,13 +94,17 @@ final class MessageHubPlugin implements IPlugin {
 				$c->get(IClassMap::class),
 				$c->get(ISettingsStore::class)
 			), IContainer::SHARED | IContainer::NOOVERWRITE)
-			->set(IMessageTypeSynchronizationService::class, fn($c) => new MessageTypeSynchronizationService(
-				$c->get(IClassMap::class),
-				$c->get(IMessageTemplateRepository::class),
-				$c->get(IMessageVariantRepository::class),
-				$c->get(IMessageIdGenerator::class)
+			->set(NotificationPreferences::class, fn($c) => new NotificationPreferences(
+				$c->get(IUsermanager::class), $c->get(IAuthorizationService::class), $c->get(ISettingsStore::class),
+				$c->get(IMessageTemplateRepository::class), $c->get(IMessageTransportRegistry::class)
 			), IContainer::SHARED | IContainer::NOOVERWRITE)
+			->set(DatabaseMessageInbox::class, fn($c) => new DatabaseMessageInbox(
+				$c->get(IDatabase::class), $c->get(NotificationPreferences::class)
+			), IContainer::SHARED | IContainer::NOOVERWRITE)
+			->set(IUnreadMessageCount::class, DatabaseMessageInbox::class, IContainer::ALIAS | IContainer::NOOVERWRITE)
 			->set(MessageDeliveryService::class, fn($c) => new MessageDeliveryService(
+				$c->get(NotificationPreferences::class),
+				$c->get(IClassMap::class),
 				$c->get(IMessageTransportRegistry::class),
 				$c->get(IMessageDeliveryRepository::class),
 				$c->get(IMessageQueueRepository::class),
@@ -113,6 +116,7 @@ final class MessageHubPlugin implements IPlugin {
 				$c->get(IEventManager::class)
 			), IContainer::SHARED | IContainer::NOOVERWRITE)
 			->set(IMessageService::class, fn($c) => new MessageService(
+				$c->get(NotificationPreferences::class),
 				$c->get(IMessageQueueService::class),
 				$c->get(MessageDeliveryService::class),
 				$c->get(IMessageTransportRegistry::class)

@@ -18,20 +18,25 @@
 namespace Base3\MessageHub\Check;
 
 use Base3\CoreFoundation\Api\ICheck;
-use Base3\MessageHub\Repository\DatabaseSchema;
 use Base3\MessagingFoundation\Api\IMessageTransportRegistry;
 
 final class MessageHubCheck implements ICheck {
 
 	public function __construct(
-		private readonly DatabaseSchema $schema,
+		private readonly \Base3\CoreFoundation\Database\Api\IDatabase $database,
 		private readonly IMessageTransportRegistry $transportRegistry
 	) {}
 
 	public static function getName(): string { return 'messagehubcheck'; }
 
 	public function checkDependencies() {
-		$this->schema->ensureTables();
+		$this->database->connect();
+		foreach (['queue', 'deliveries', 'recipients', 'attachments'] as $table) {
+			$this->database->singleQuery('SELECT 1 FROM base3_messaging_' . $table . ' LIMIT 1');
+			if ($this->database->isError()) {
+				throw new \RuntimeException('Missing MessageHub migration.');
+			}
+		}
 		return [
 			'messagehub_tables' => 'Ok',
 			'messagehub_transports' => implode(', ', array_keys($this->transportRegistry->getTransports()))

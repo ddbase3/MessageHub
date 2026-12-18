@@ -112,6 +112,15 @@ final class MessageTemplateAdminDisplay implements IDisplay {
 					throw new InvalidArgumentException('Unknown default transport: ' . $defaultTransport);
 				}
 
+				$allowed = $payload['allowed_transports'] ?? [];
+				$defaults = $payload['default_transports'] ?? [];
+				if (!is_array($allowed) || !is_array($defaults)) throw new InvalidArgumentException('Invalid transport list.');
+				$email = false;
+				foreach ($allowed as $name) {
+					$kind = $this->transportRegistry->getTransport($name)?->personalDestination();
+					if (!$kind || ($kind === 'email' && $email)) throw new InvalidArgumentException('Invalid personal transport.');
+					if ($kind === 'email') $email = true;
+				}
 				$template = new MessageTemplate(
 					$id,
 					$typeName,
@@ -120,7 +129,7 @@ final class MessageTemplateAdminDisplay implements IDisplay {
 					$existing !== null ? $existing->getScopeType() : 'global',
 					$existing !== null ? $existing->getScopeId() : '',
 					$defaultTransport,
-					(string)($payload['enabled'] ?? '1') === '1'
+					(string)($payload['enabled'] ?? '1') === '1', $allowed, $defaults
 				);
 				$this->templateRepository->save($template);
 				return $this->json(['ok' => true, 'mode' => 'save', 'id' => $id], $final);
@@ -143,6 +152,7 @@ final class MessageTemplateAdminDisplay implements IDisplay {
 		foreach($this->transportRegistry->getTransports() as $name => $transport) {
 			$options[] = [
 				'value' => $name,
+				'personal' => $transport->personalDestination(),
 				'label' => (string)($translations['transport_label_' . $name] ?? $transport->getLabel()) . ' (' . $name . ')'
 			];
 		}

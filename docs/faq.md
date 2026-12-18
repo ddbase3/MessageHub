@@ -10,14 +10,12 @@ It is a general messaging component and is not tied to one host application or o
 
 The default implementation uses database-backed repositories and creates these tables:
 
-- `base3_messaging_templates`
-- `base3_messaging_variants`
 - `base3_messaging_queue`
 - `base3_messaging_deliveries`
 - `base3_messaging_recipients`
 - `base3_messaging_attachments`
+- `base3_messaging_inbox`
 
-The tables are created on demand by `DatabaseSchema::ensureTables()`.
 
 ## What is stored in the queue?
 
@@ -127,22 +125,17 @@ The display returns the stored transport settings as JSON to the browser and bui
 
 Using a ConfigValue definition avoids placing the resolved secret itself in the settings record.
 
-## How are message types registered?
+## How are types defined?
 
-Consumer plugins implement `IMessageTypeProvider`.
-
-MessageHub discovers these providers through `IClassMap`. A provider defines its technical name, label, description, default subject, default bodies, placeholders, and schema.
-
-## What does message type synchronization do?
-
-`MessageTypeSynchronizationService` can synchronize one provider or all providers.
-
-For a missing provider definition it creates:
-
-- one global `MessageTemplate`
-- one language-specific `MessageVariant`
-
-If the template or language variant already exists, synchronization skips it. It does not overwrite customized content.
+Extend `Base3\MessagingFoundation\Base\AbstractMessageTypeDefinition`.
+The lower-case class name identifies the definition for project composition.
+The stable domain ID from `getId()` identifies the template for rendering.
+Supply the label, description, schema, placeholders and locale-keyed
+`getDefaultVariants()` with subject, body_text, body_html and fallback_flag.
+Exactly one locale must be the default. The inherited getDefaultSettings()
+provides enabled and default_transport. For a working example see
+`MessageHubDemo/src/Message/DemoWelcomeMessageTypeDefinition.php`.
+ClassMap discovery requires no installation call or write.
 
 ## How are templates scoped?
 
@@ -299,6 +292,8 @@ It can.
 The generic HTTP webhook can optionally store up to 500 characters of the response body. Slack and Microsoft Teams results also include short response fragments.
 
 ## Which transports send attachment content?
+ 
+For platform documents, MessageHub resolves the protected link first. Only transports accepting files receive the materialized bytes. The local-file rules below apply to raw paths. See [attachment examples](../../MessagingFoundation/docs/MessageHub-Integration.md#add-attachments).
 
 The email-oriented transports can read and send local attachment files:
 
@@ -352,7 +347,7 @@ Yes. The current plugin provides displays for:
 - queue
 - delivery log
 - transports
-- message type synchronization
+- message definition discovery
 
 These displays expose HTML and JSON operations for administration tasks.
 

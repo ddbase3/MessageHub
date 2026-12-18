@@ -1,5 +1,19 @@
 # MessageHub
 
+**[Build a plugin that sends email with MessageHub](../MessagingFoundation/docs/MessageHub-Integration.md)**
+
+Start with the six files in the tutorial. Once you have injected the example ReportMailer service into your job, queue an email to an approved mailbox or let an account choose its own channels. Pick one call per event.
+
+```php
+// Operational email to a configured mailbox
+$queueId = $this->reportMailer->queueEmail($approvedMailbox, 'Q1', 'en');
+
+// Alternatively, a personal notification for an authorized user
+$ids = $this->reportMailer->notifyUser($recipient, 'Q1', 'en');
+```
+
+[Add files or protected document links](../MessagingFoundation/docs/MessageHub-Integration.md#add-attachments)
+
 MessageHub is the BASE3 implementation plugin for protocol-neutral, queue-based message delivery.
 
 It provides the concrete runtime implementation for the contracts defined by `MessagingFoundation`:
@@ -13,7 +27,7 @@ It provides the concrete runtime implementation for the contracts defined by `Me
 * delivery recipients
 * attachment metadata
 * transport discovery
-* message type synchronization
+* message definition discovery
 * administration displays
 * worker jobs
 * health checks
@@ -116,8 +130,7 @@ Base3\MessagingFoundation\Api\IMessageQueueService
 Base3\MessagingFoundation\Api\IMessageRenderer
 Base3\MessagingFoundation\Api\IMessageTransport
 Base3\MessagingFoundation\Api\IMessageTransportRegistry
-Base3\MessagingFoundation\Api\IMessageTypeProvider
-Base3\MessagingFoundation\Api\IMessageTypeSynchronizationService
+Base3\MessagingFoundation\Api\IMessageTypeDefinition
 Base3\MessagingFoundation\Api\IMessageTemplateRepository
 Base3\MessagingFoundation\Api\IMessageVariantRepository
 Base3\MessagingFoundation\Api\IMessageQueueRepository
@@ -157,14 +170,13 @@ The PHPMailer transport belongs in `Base3IliasLab` because PHPMailer is availabl
 It provides:
 
 ```php
-MessageHubDemo\Message\DemoWelcomeMessageTypeProvider
+MessageHubDemo\Message\DemoWelcomeMessageTypeDefinition
 MessageHubDemo\Display\MessageHubDemoAdminDisplay
 ```
 
 It demonstrates how another plugin can:
 
 * provide a message type
-* synchronize templates
 * render a message
 * add recipients
 * enqueue the message
@@ -198,7 +210,7 @@ MessageHub/
 │   │   ├── MessageQueueAdminDisplay.php
 │   │   ├── MessageTemplateAdminDisplay.php
 │   │   ├── MessageTransportAdminDisplay.php
-│   │   ├── MessageTypeSyncAdminDisplay.php
+│   │   ├── MessageTypeAdminDisplay.php
 │   │   └── MessageVariantAdminDisplay.php
 │   ├── Job/
 │   │   ├── MessageDeliveryCleanupJob.php
@@ -206,10 +218,9 @@ MessageHub/
 │   ├── Repository/
 │   │   ├── DatabaseMessageDeliveryRepository.php
 │   │   ├── DatabaseMessageQueueRepository.php
-│   │   ├── DatabaseMessageTemplateRepository.php
-│   │   ├── DatabaseMessageVariantRepository.php
+│   │   ├── SettingsMessageTemplateRepository.php
+│   │   ├── SettingsMessageVariantRepository.php
 │   │   ├── DatabaseRepositoryTrait.php
-│   │   └── DatabaseSchema.php
 │   ├── Service/
 │   │   ├── MessageDeliveryService.php
 │   │   ├── MessageIdGenerator.php
@@ -218,7 +229,7 @@ MessageHub/
 │   │   ├── MessageSerializer.php
 │   │   ├── MessageService.php
 │   │   ├── MessageTransportRegistry.php
-│   │   └── MessageTypeSynchronizationService.php
+│   │   └── MessageConfiguration.php
 │   └── Transport/
 │       └── LogMessageTransport.php
 └── tpl/
@@ -228,7 +239,7 @@ MessageHub/
         ├── MessageQueueAdminDisplay.php
         ├── MessageTemplateAdminDisplay.php
         ├── MessageTransportAdminDisplay.php
-        ├── MessageTypeSyncAdminDisplay.php
+        ├── MessageTypeAdminDisplay.php
         └── MessageVariantAdminDisplay.php
 ```
 
@@ -255,7 +266,6 @@ The plugin registers MessageHub services into the shared BASE3 container.
 Important service registrations:
 
 ```php
-Base3\MessageHub\Repository\DatabaseSchema
 
 Base3\MessagingFoundation\Api\IMessageIdGenerator
 Base3\MessagingFoundation\Api\IMessageTemplateRepository
@@ -265,7 +275,6 @@ Base3\MessagingFoundation\Api\IMessageDeliveryRepository
 
 Base3\MessagingFoundation\Api\IMessageRenderer
 Base3\MessagingFoundation\Api\IMessageTransportRegistry
-Base3\MessagingFoundation\Api\IMessageTypeSynchronizationService
 Base3\MessagingFoundation\Api\IMessageQueueService
 Base3\MessagingFoundation\Api\IMessageService
 
@@ -285,7 +294,7 @@ A message type is a discoverable definition of one kind of message.
 Consumer plugins define message types by implementing:
 
 ```php
-Base3\MessagingFoundation\Api\IMessageTypeProvider
+Base3\MessagingFoundation\Api\IMessageTypeDefinition
 ```
 
 Example technical name:
@@ -311,11 +320,7 @@ MessageHub does not need to know consumer plugins directly. It discovers message
 
 A template identifies a message type and scope.
 
-Table:
-
-```text
-base3_messaging_templates
-```
+SettingsStore group: `messaging_templates` (variants are nested per template).
 
 A template contains:
 
@@ -335,11 +340,7 @@ Templates do not contain the actual message body. The body lives in variants.
 
 A variant contains the actual renderable text for one language.
 
-Table:
-
-```text
-base3_messaging_variants
-```
+SettingsStore group: `messaging_templates` (variants are nested per template).
 
 A variant contains:
 
@@ -385,9 +386,9 @@ It contains:
 The DTO is immutable. To change it, use helper methods such as:
 
 ```php
-withRecipient()
+
 withRecipients()
-withAttachment()
+
 withAttachments()
 withSender()
 withReplyTo()
@@ -399,9 +400,9 @@ Example:
 ```php
 $message = $renderer
 	->render('messagehubdemowelcomemessage', 'en', $context)
-	->withRecipient(
+	->withRecipients([
 		new MessageAddress('to', 'jane@example.org', 'Jane Doe')
-	)
+	])
 	->withMetadata(
 		[
 			'consumer_plugin' => 'ExamplePlugin',
@@ -508,91 +509,30 @@ future-push
 
 MessageHub includes a `LogMessageTransport` for diagnostics. Host-specific real transports should be provided by project plugins.
 
-### 6.10 Message type synchronization
+### 6.10 Message definitions
 
-Message type synchronization discovers `IMessageTypeProvider` implementations and creates missing templates and variants.
-
-Service:
-
-```php
-Base3\MessagingFoundation\Api\IMessageTypeSynchronizationService
-```
-
-Implementation:
-
-```php
-Base3\MessageHub\Service\MessageTypeSynchronizationService
-```
-
-It creates:
-
-* missing global templates
-* missing default language variants
-
-It does **not** overwrite existing templates or variants.
-
----
+Extend `Base3\MessagingFoundation\Base\AbstractMessageTypeDefinition`.
+The lower-case class name identifies the definition for project composition.
+The stable domain ID from `getId()` identifies the template for rendering.
+Supply the label, description, schema, placeholders and locale-keyed
+`getDefaultVariants()` with subject, body_text, body_html and fallback_flag.
+Exactly one locale must be the default. The inherited getDefaultSettings()
+provides enabled and default_transport. For a working example see
+`MessageHubDemo/src/Message/DemoWelcomeMessageTypeDefinition.php`.
+ClassMap discovery requires no installation call or write.
 
 ## 7. Database tables
 
-MessageHub creates its tables through:
-
-```php
-Base3\MessageHub\Repository\DatabaseSchema
-```
-
-The schema is created by calling:
-
-```php
-ensureTables()
-```
-
-Tables use the `base3_` prefix and do not conflict with legacy mail plugins.
-
-### 7.1 `base3_messaging_templates`
-
-Purpose:
-
-```text
-Stores message template definitions.
-```
-
-Important columns:
-
-```text
-id
-type_name
-label
-description
-scope_type
-scope_id
-default_transport
-enabled
-created_at
-updated_at
-```
-
-### 7.2 `base3_messaging_variants`
-
-Purpose:
-
-```text
-Stores language-specific subject and body variants.
-```
-
-Important columns:
-
-```text
-id
-template_id
-language
-subject
-body_text
-body_html
-enabled
-created_at
-updated_at
-```
+The existing database migration runner discovers MessageHubMigrationProvider.
+Step 001 creates operational tables. Step 002 inspects the two legacy configuration
+tables once. Manual templates and additional locales are imported. For fixed
+definitions only differences from the current defaults are stored, including
+previously supplied texts when they differ. Code owns the label and description.
+Old tables remain untouched for recovery and have no runtime readers.
+Conflicting target records, incomplete tables, duplicate defaults and orphan
+variants abort the import. Identical records permit retry after interruption.
+Back up the database, settings, migration ledger and plugin tree together before
+upgrading. Restore this consistent backup with workers stopped for rollback.
 
 ### 7.3 `base3_messaging_queue`
 
@@ -831,7 +771,6 @@ Supports:
 * create templates
 * edit templates
 * delete templates
-* sync message types
 
 ### 9.3 Variants
 
@@ -855,19 +794,9 @@ Supports:
 * edit variants
 * delete variants
 
-### 9.4 Type Sync
+### 9.4 Message types
 
-Technical name:
-
-```text
-messagetypesyncadmindisplay
-```
-
-Purpose:
-
-```text
-Discover IMessageTypeProvider implementations and create missing templates/variants.
-```
+The read-only messagetypeadmindisplay shows the active application definitions. Its feature is messagetypeadminsettingstab.
 
 ### 9.5 Queue
 
@@ -1096,76 +1025,17 @@ A consumer plugin should not write to MessageHub tables directly.
 
 It should use the public contracts from `MessagingFoundation`.
 
-### 13.1 Provide a message type
+### 13.1 Define a message type
 
-```php
-<?php declare(strict_types=1);
-
-namespace ExamplePlugin\Message;
-
-use Base3\MessagingFoundation\Api\IMessageTypeProvider;
-
-final class ExampleWelcomeMessageTypeProvider implements IMessageTypeProvider {
-
-	public static function getName(): string {
-		return 'examplewelcomemessage';
-	}
-
-	public function getLabel(): string {
-		return 'Example welcome message';
-	}
-
-	public function getDescription(): string {
-		return 'Welcome message sent by ExamplePlugin.';
-	}
-
-	public function getDefaultSubject(): string {
-		return 'Welcome, {{name}}';
-	}
-
-	public function getDefaultBodyText(): string {
-		return "Hello {{name}},\n\nwelcome to {{system_name}}.";
-	}
-
-	public function getDefaultBodyHtml(): string {
-		return '<p>Hello {{name}},</p><p>welcome to <strong>{{system_name}}</strong>.</p>';
-	}
-
-	public function getPlaceholders(): array {
-		return [
-			[
-				'name' => 'name',
-				'label' => 'Name',
-				'description' => 'Recipient display name.',
-				'required' => true,
-				'example' => 'Jane Doe'
-			], [
-				'name' => 'system_name',
-				'label' => 'System name',
-				'description' => 'Name of the current system.',
-				'required' => true,
-				'example' => 'ILIAS / BASE3'
-			]
-		];
-	}
-
-	public function getSchema(): array {
-		return [
-			'type' => 'object',
-			'properties' => [
-				'name' => ['type' => 'string'],
-				'system_name' => ['type' => 'string']
-			],
-			'required' => [
-				'name',
-				'system_name'
-			]
-		];
-	}
-}
-```
-
-After the class map sees this provider, MessageHub can synchronize it into a template and default variant.
+Extend `Base3\MessagingFoundation\Base\AbstractMessageTypeDefinition`.
+The lower-case class name identifies the definition for project composition.
+The stable domain ID from `getId()` identifies the template for rendering.
+Supply the label, description, schema, placeholders and locale-keyed
+`getDefaultVariants()` with subject, body_text, body_html and fallback_flag.
+Exactly one locale must be the default. The inherited getDefaultSettings()
+provides enabled and default_transport. For a working example see
+`MessageHubDemo/src/Message/DemoWelcomeMessageTypeDefinition.php`.
+ClassMap discovery requires no installation call or write.
 
 ### 13.2 Render and enqueue a message
 
@@ -1188,12 +1058,12 @@ final class ExampleNotificationService {
 				'en',
 				[
 					'name' => $name,
-					'system_name' => 'ILIAS / BASE3'
+					'system_name' => 'BASE3'
 				]
 			)
-			->withRecipient(
+			->withRecipients([
 				new MessageAddress('to', $email, $name)
-			)
+			])
 			->withMetadata(
 				[
 					'consumer_plugin' => 'ExamplePlugin'
@@ -1234,47 +1104,9 @@ messaging/default/default_transport
 
 ---
 
-## 14. Template synchronization
+## 14. Template changes
 
-MessageHub can synchronize message type providers into templates.
-
-Service:
-
-```php
-Base3\MessagingFoundation\Api\IMessageTypeSynchronizationService
-```
-
-Synchronize all discovered providers:
-
-```php
-$result = $messageTypeSynchronizationService->synchronizeAll(
-	true,
-	'en'
-);
-```
-
-Synchronize one provider:
-
-```php
-$result = $messageTypeSynchronizationService->synchronizeProvider(
-	new ExampleWelcomeMessageTypeProvider(),
-	true,
-	'en'
-);
-```
-
-Parameters:
-
-| Parameter        | Meaning                                        |
-| ---------------- | ---------------------------------------------- |
-| `createVariants` | Whether to create missing default variants.    |
-| `language`       | Language code for the created default variant. |
-
-Synchronization does not overwrite existing records.
-
-This is intentional. After an administrator edits a template or variant, future synchronization should not destroy those edits.
-
----
+In the editor, Reset loads the supplied fields for review. Save to persist the change. The fallback locale is selected separately.
 
 ## 15. Queue lifecycle
 
@@ -1436,24 +1268,25 @@ messagehubcheck
 messagehubdashboarddisplay
 messagetemplateadmindisplay
 messagevariantadmindisplay
-messagetypesyncadmindisplay
+messagetypeadmindisplay
 messagequeueadmindisplay
 messagedeliverylogadmindisplay
 messagetransportadmindisplay
 log
 ```
 
-### 17.4 Ensure tables
+### 17.4 Apply migrations
 
-Tables are created through `DatabaseSchema::ensureTables()`.
-
-This is called by repositories and checks as needed.
-
-No legacy migration is performed.
-
-MessageHub uses only new `base3_messaging_*` tables.
-
----
+The existing database migration runner discovers MessageHubMigrationProvider.
+Step 001 creates operational tables. Step 002 inspects the two legacy configuration
+tables once. Manual templates and additional locales are imported. For fixed
+definitions only differences from the current defaults are stored, including
+previously supplied texts when they differ. Code owns the label and description.
+Old tables remain untouched for recovery and have no runtime readers.
+Conflicting target records, incomplete tables, duplicate defaults and orphan
+variants abort the import. Identical records permit retry after interruption.
+Back up the database, settings, migration ledger and plugin tree together before
+upgrading. Restore this consistent backup with workers stopped for rollback.
 
 ## 18. Configuration checklist
 
@@ -1543,8 +1376,7 @@ Recommended first setup:
 5. Open Messaging -> Transports.
 6. Configure the default transport.
 7. Set from_address for PHPMailer.
-8. Open Messaging -> Type Sync.
-9. Synchronize message types.
+8. Open Messaging -> Message types.
 10. Open Messaging -> Templates and Variants.
 11. Adjust texts if needed.
 12. Enqueue a test message.
@@ -1635,21 +1467,21 @@ For normal system behavior, prefer the transport setting.
 Cause:
 
 ```text
-The IMessageTypeProvider was not discovered.
+The IMessageTypeDefinition was not discovered.
 ```
 
 Check:
 
 * provider class is under the consumer plugin `src/` directory
 * namespace matches file path
-* provider implements `IMessageTypeProvider`
+* provider implements `IMessageTypeDefinition`
 * provider has a stable lowercase `getName()`
 * class map cache was cleared/regenerated
 
 Then run:
 
 ```text
-Messaging -> Type Sync
+Messaging -> Message types
 ```
 
 ### 20.5 Template exists but rendering fails
@@ -1796,10 +1628,9 @@ MessageHub does not depend on Consumer plugin
 Implement:
 
 ```php
-Base3\MessagingFoundation\Api\IMessageTypeProvider
+Base3\MessagingFoundation\Api\IMessageTypeDefinition
 ```
 
-Then synchronize message types.
 
 ### 22.2 Add a new transport
 
@@ -1980,47 +1811,9 @@ Use structured context with a stable scope:
 
 ---
 
-## 25. Example: full consumer flow
+## 25. Complete consumer example
 
-```php
-<?php declare(strict_types=1);
-
-namespace ExamplePlugin\Service;
-
-use Base3\MessagingFoundation\Api\IMessageRenderer;
-use Base3\MessagingFoundation\Api\IMessageService;
-use Base3\MessagingFoundation\Dto\MessageAddress;
-
-final class ExampleMessageService {
-
-	public function __construct(
-		private readonly IMessageRenderer $messageRenderer,
-		private readonly IMessageService $messageService
-	) {}
-
-	public function sendExample(string $email, string $name): string {
-		$message = $this->messageRenderer
-			->render(
-				'examplewelcomemessage',
-				'en',
-				[
-					'name' => $name,
-					'system_name' => 'BASE3'
-				]
-			)
-			->withRecipient(
-				new MessageAddress('to', $email, $name)
-			)
-			->withMetadata(
-				[
-					'consumer_plugin' => 'ExamplePlugin'
-				]
-			);
-
-		return $this->messageService->enqueue($message);
-	}
-}
-```
+Follow [ReportMailer](../MessagingFoundation/docs/MessageHub-Integration.md) for all six files, the completion handler and the SMTP smoke test. See [DemoNotificationConsumer](../MessageHubDemo/docs/examples/DemoNotificationConsumer.php) for a tested example using a generated document.
 
 ---
 
@@ -2029,7 +1822,7 @@ final class ExampleMessageService {
 MessageHub currently provides the core messaging mechanics but does not yet include:
 
 * advanced placeholder validation UI
-* attachment storage abstraction
+* managed storage for arbitrary local paths
 * per-scope template inheritance UI
 * tenant-specific transport routing
 * transport testing UI
@@ -2107,7 +1900,7 @@ MessageHub then handles rendering, queueing, delivery, retrying and logging.
 ## Settings navigation ownership
 
 MessageHub contributes its own Messaging root tab and individual
-Dashboard, Templates, Variants, Type Sync, Queue, Deliveries, and Transports
+Dashboard, Templates, Variants, Message types, Queue, Deliveries, and Transports
 tabs from `src/SettingsTab/`. Every child also implements `IFeature` with its
 own `feature/<tab getName()>` permission, evaluated by
 `IAuthorizationService`. Its user-facing names, descriptions, and feature labels
@@ -2121,4 +1914,38 @@ which actually owns the demo, not by MessageHub.
 
 ## Administration grid conventions
 
-The message-type synchronization list uses the shared neutral manual Reload control and a leading record icon. Reload only retrieves provider summaries; Sync all and Sync remain distinct existing domain actions.
+
+## Referenced documents and queue claims
+
+A MessageAttachment with a source and immutable reference is resolved through
+IClassMap at delivery. The source must retain the referenced version while
+links are valid and check access to it on every request. SMTP, Sendmail and
+PHPMailer receive both a temporary file and an HTTPS link. Text transports
+receive the link. Ordinary path attachments still require a readable file
+throughout queue processing and do not acquire a platform view.
+
+Deploy all changed plugins together. Run the migrations described above with requests and workers stopped. Keep source endpoints available for the lifetime of sent references.
+
+sendNow and the queue worker use the same conditional claim. A competing
+claim or cancellation before the update prevents a second send. This does
+not recover abandoned processing locks or ensure exactly-once external delivery.
+
+## Personal notifications
+
+Enable inapp and the required external transports. Grant messengersettingstab and mynotificationssettingstab separately. The former controls delivery and access to the inbox. The latter controls editing preferences. Configure allowed_transports and at least one default_transports entry on a template. Only one mail provider may be offered at once. With an empty allowlist users can choose among all enabled personal transports available to their account. Only the template or global transport is inherited as default. All enabled global types remain visible, even without destinations. Users may select at most one mail provider. Technical log, null and webhook destinations cannot receive personal messages. A missing usable destination raises an error. When only some selected channels are available the usable subset is queued.
+
+For personal phone or Telegram transports, the administrator must verify ownership outside MessageHub before saving verified_destinations as JSON keyed by native ID, for example {"42":{"login":"alice","address":"+49301234567"}}. Use positive private chat IDs for Telegram. Email comes from the authoritative account. Revoke outdated mappings immediately. No public sign-up or verification code service is provided.
+
+Send a rendered Message without explicit recipients via IMessageService::notify. The application must supply the trusted native ID and exact login. Each active destination gets one queue entry in a batch transaction. An empty personal selection suppresses delivery, reset removes the preference. The worker checks current identity, destination and feature before delivery. Withdrawal cancels that channel. Verification errors enter the normal failure path. Do not retry the whole batch on a single external delivery failure.
+
+The types, inbox and preferences grids use the installed Vizion report exporters. JSON preserves structured values. CSV flattens scalar values, encodes nested values and protects formula-like strings. Each authorized export is limited to 250 records and 8 MiB of rendered data. Inbox export covers list metadata across the user's own folders and excludes body and documents.
+
+DatabaseMessageInbox implements MessagingFoundation's IUnreadMessageCount and is bound under that interface as an alias. The personal inbox authorizes each query and excludes archived messages. Its grid publishes base3:messenger-unread on document with the current number after successful loads and null on access denial. It has no dependency on a website header.
+
+## Editor details
+
+The message type list sorts locale codes alphabetically without changing the fallback locale. In the template editor, the direct transport and activation checkbox share a row. Personal channels and description occupy the last row. The variant editor lists the selected definition's tokens and descriptions in an expandable section. Manual templates with no declared placeholders hide the section. Names and descriptions are rendered as text. The demo and KeyHarbor provide the localized explanations in their own Display translations. No additional settings are persisted by these controls.
+
+## Navigation and verification
+
+Both personal tabs declare MessagingSettingsTab as their parent. ClientStack accepts a settings display only as a child of a named settings group. Feature discovery and tab visibility remain independent checks. PersonalNavigationTest exercises the class scanner, feature catalog, SettingsDisplay, TabControlDisplay and direct access after revocation with test identities and a stubbed view. In the variant editor the fallback checkbox uses the same server-side validation as before. On narrow screens the placeholder list follows the language and flags.

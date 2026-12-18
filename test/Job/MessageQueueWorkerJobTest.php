@@ -29,6 +29,8 @@ use PHPUnit\Framework\TestCase;
 
 final class MessageQueueWorkerJobTest extends TestCase {
 
+	use \Base3\MessageHub\Test\Fixture\NotificationFixture;
+
 	public function testJobUsesConfiguredPriorityAndActivation(): void {
 		$config = $this->createMock(IConfiguration::class);
 		$config->expects(self::once())->method('get')->with('job')->willReturn([
@@ -56,7 +58,7 @@ final class MessageQueueWorkerJobTest extends TestCase {
 	}
 
 	private function deliveryService(?IMessageQueueRepository $repository = null): MessageDeliveryService {
-		return new MessageDeliveryService($this->createStub(IMessageTransportRegistry::class),
+		return new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->createStub(IMessageTransportRegistry::class),
 			$this->createStub(IMessageDeliveryRepository::class), $repository ?? $this->createStub(IMessageQueueRepository::class),
 			$this->createStub(IEventManager::class), $this->createStub(ILogger::class));
 	}

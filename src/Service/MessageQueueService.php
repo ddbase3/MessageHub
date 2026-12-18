@@ -30,14 +30,22 @@ final class MessageQueueService implements IMessageQueueService {
 		private readonly IEventManager $eventManager
 	) {}
 
+	public function enqueueBatch(array $messages, int $priority, ?int $notBefore): array {
+		$ids = $this->queueRepository->insertBatch($messages, $priority, $notBefore);
+		foreach ($ids as $id) {
+			$this->eventManager->fire(new MessageQueuedEvent($id));
+		}
+		return $ids;
+	}
+
 	public function enqueue(Message $message, string $transportName = '', int $priority = 100, ?int $notBefore = null): string {
 		$queueId = $this->queueRepository->insert($message, $transportName, $priority, $notBefore);
 		$this->eventManager->fire(new MessageQueuedEvent($queueId));
 		return $queueId;
 	}
 
-	public function claimNext(int $limit = 20, int $lockSeconds = 300): array {
-		return $this->queueRepository->claimNext($limit, $lockSeconds);
+	public function claimNext(int $limit = 20, int $lockSeconds = 300, ?string $queueId = null): array {
+		return $this->queueRepository->claimNext($limit, $lockSeconds, $queueId);
 	}
 
 	public function markSent(string $queueId): void {

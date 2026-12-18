@@ -34,6 +34,8 @@ use Base3\UiFoundation\Api\IRichTextEditorDisplay;
 
 final class MessageVariantAdminDisplayTest extends TestCase {
 
+	use \Base3\MessageHub\Test\Fixture\VariantConfigurationFixture;
+
 	private function display(array $payload, IMessageVariantRepository $repository, bool $allowed = true): MessageVariantAdminDisplay {
 		$request = $this->createStub(IRequest::class);
 		$request->method('getJsonBody')->willReturn($payload);
@@ -44,7 +46,7 @@ final class MessageVariantAdminDisplayTest extends TestCase {
 		$auth->method('decide')->willReturn($allowed ? AuthorizationDecision::allow() : AuthorizationDecision::deny());
 		$ids = $this->createStub(IMessageIdGenerator::class);
 		$ids->method('createId')->willReturn('var-new');
-		return new MessageVariantAdminDisplay($request, $this->createStub(IMvcView::class),
+		return new MessageVariantAdminDisplay($this->variantConfiguration(), $request, $this->createStub(IMvcView::class),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$repository, $this->createStub(IMessageTemplateRepository::class), $ids,
 			$this->createStub(IRichTextEditorDisplay::class), $language, $auth);

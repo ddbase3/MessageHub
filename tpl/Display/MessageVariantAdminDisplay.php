@@ -51,7 +51,14 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	.messagehub-dialog-surface .md-shell-body { display: grid; gap: 12px; }
 	.messagehub-editor { display: grid; gap: 12px; min-width: 0; }
 	.messagehub-form-row { display: grid; gap: 5px; }
-	.messagehub-form-row-inline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+	#messagehub-variant-editor { grid-template-columns: minmax(0, 1fr); }
+	#messagehub-variant-editor .messagehub-form-row { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+	#messagehub-variant-editor :is(input[type=text], select, textarea) { box-sizing: border-box; width: 100%; min-width: 0; }
+	.messagehub-variant-options { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+	.messagehub-variant-flags { display: grid; gap: 12px; }
+	.messagehub-variant-options details { min-width: 0; }
+	.messagehub-variant-options summary { font-size: 13px; font-weight: 600; }
+	.messagehub-variant-options dl { margin: 8px 0 0; font-size: 13px; }
 	.messagehub-form-label { color: #555; font-size: 12px; font-weight: 600; line-height: 1.3; }
 	.messagehub-form-input, .messagehub-form-select, .messagehub-form-textarea { width: 100%; border: 1px solid #cfcfcf; border-radius: 4px; background: #fff; color: #222; font: inherit; font-size: 13px; line-height: 1.4; padding: 7px 9px; }
 	.messagehub-form-textarea { min-height: 180px; resize: vertical; }
@@ -59,7 +66,13 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	.messagehub-form-hint { color: #666; font-size: 12px; line-height: 1.35; }
 	.messagehub-error { display: none; padding: 8px 10px; border: 1px solid #e4b9b9; border-radius: 6px; background: #fff0f0; color: #8a1f1f; font-size: 13px; line-height: 1.4; }
 	.messagehub-error.is-visible { display: block; }
-	@media (max-width: 720px) { .messagehub-form-row-inline { grid-template-columns: 1fr; } }
+	@media (max-width: 720px) { .messagehub-variant-options { grid-template-columns: 1fr; } }
+	.messagehub-enabled-field { display: flex; gap: 7px; align-items: center; align-self: center; justify-self: start; cursor: pointer; }
+	.messagehub-enabled-field input[type=checkbox] { margin: 0; width: auto; min-height: 0; }
+	.messagehub-editor [data-placeholders] summary { cursor: pointer; }
+	.messagehub-editor [data-placeholders] dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; overflow-wrap: anywhere; }
+	.messagehub-editor [data-placeholders] dd { margin: 0; }
+	@media (max-width: 520px) { .messagehub-editor [data-placeholders] dl { grid-template-columns: 1fr; } }
 </style>
 
 <div class="messagehub-shell">
@@ -83,30 +96,30 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 				<?php endforeach; ?>
 			</select>
 		</label>
-		<div class="messagehub-form-row-inline">
-			<label class="messagehub-form-row">
-				<span class="messagehub-form-label"><?php echo $e($t('language', 'Language')); ?></span>
-				<select id="messagehub-variant-language" class="messagehub-form-select">
-					<?php foreach($languageOptions as $option): ?>
-						<?php $value = (string) ($option['value'] ?? ''); ?>
-						<option value="<?php echo htmlspecialchars($value, ENT_QUOTES); ?>"<?php echo $value === $selectedLanguage ? ' selected' : ''; ?>><?php echo htmlspecialchars((string) ($option['label'] ?? $value), ENT_QUOTES); ?></option>
-					<?php endforeach; ?>
-				</select>
-			</label>
-			<label class="messagehub-form-row">
-				<span class="messagehub-form-label"><?php echo $e($t('enabled', 'Enabled')); ?></span>
-				<select id="messagehub-variant-enabled" class="messagehub-form-select">
-					<option value="1"><?php echo $e($t('enabled', 'Enabled')); ?></option>
-					<option value="0"><?php echo $e($t('disabled', 'Disabled')); ?></option>
-				</select>
-			</label>
-			<label class="messagehub-form-row">
-				<span class="messagehub-form-label"><?php echo $e($t('fallback', 'Fallback')); ?></span>
-				<select id="messagehub-variant-fallback" class="messagehub-form-select">
-					<option value="0"><?php echo $e($t('option_no', 'No')); ?></option>
-					<option value="1"><?php echo $e($t('use_as_fallback', 'Use as fallback')); ?></option>
-				</select>
-			</label>
+		<div class="messagehub-variant-options">
+			<div class="messagehub-variant-flags">
+				<label class="messagehub-form-row">
+					<span class="messagehub-form-label"><?php echo $e($t('language', 'Language')); ?></span>
+					<select id="messagehub-variant-language" class="messagehub-form-select">
+						<?php foreach($languageOptions as $option): ?>
+							<?php $value = (string) ($option['value'] ?? ''); ?>
+							<option value="<?php echo htmlspecialchars($value, ENT_QUOTES); ?>"<?php echo $value === $selectedLanguage ? ' selected' : ''; ?>><?php echo htmlspecialchars((string) ($option['label'] ?? $value), ENT_QUOTES); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</label>
+				<label class="messagehub-enabled-field">
+					<input type="checkbox" id="messagehub-variant-enabled" />
+					<?= $e($translations['enabled']) ?>
+				</label>
+				<label class="messagehub-enabled-field">
+					<input type="checkbox" id="messagehub-variant-fallback" />
+					<?= $e($translations['fallback']) ?>
+				</label>
+			</div>
+			<details data-placeholders hidden>
+				<summary><?= $e($translations['parameters']) ?></summary>
+				<dl></dl>
+			</details>
 		</div>
 		<label class="messagehub-form-row">
 			<span class="messagehub-form-label"><?php echo $e($t('subject', 'Subject')); ?></span>
@@ -125,6 +138,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 </div>
 
 <script type="module">
+	const PLACEHOLDERS = <?= json_encode($this->_['placeholders'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_APOS | JSON_THROW_ON_ERROR) ?>;
 	const TEMPLATE_OPTIONS = <?php echo json_encode($templateOptions, JSON_UNESCAPED_SLASHES); ?>;
 	const LANGUAGE_OPTIONS = <?php echo json_encode($languageOptions, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
 	const SELECTED_LANGUAGE = <?php echo json_encode($selectedLanguage, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
@@ -324,7 +338,17 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 
 	function buildEditorButtons(isExisting) {
 		return [
-			{ key: 'delete', label: tr('delete', 'Delete'), danger: true, hidden: !isExisting, async action() { await deleteCurrentEditorRecord(); } },
+			{ key: 'restoreDefaults', label: I18N.reset, hidden: !isExisting || !currentEditorRecord?.fixed,
+				action() {
+					const defaults = currentEditorRecord.defaults;
+					const elements = getEditorElements();
+					elements.subject.value = defaults.subject;
+					elements.bodyText.value = defaults.body_text;
+					setRichTextEditorValue(elements.bodyHtml, defaults.body_html);
+					elements.enabled.checked = defaults.enabled !== false;
+					elements.fallback.checked = !!defaults.fallback_flag;
+				} },
+			{ key: 'delete', label: tr('delete', 'Delete'), danger: true, hidden: !isExisting || currentEditorRecord?.fixed === true || Number(currentEditorRecord?.fallback) === 1, async action() { await deleteCurrentEditorRecord(); } },
 			{ key: 'cancel', label: tr('cancel', 'Cancel'), action: 'close' },
 			{ key: 'save', label: tr('save', 'Save'), primary: true, busyLabel: tr('saving', 'Saving...'), async action() { await saveEditor(); } }
 		];
@@ -364,16 +388,38 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		editorDialog.execute('setButtons', buildEditorButtons(isExisting));
 		elements.id.value = isExisting ? getText(record.id, '') : '';
 		elements.templateId.value = templateId;
+		elements.templateId.disabled = isExisting;
+		const panel = elements.root.querySelector('[data-placeholders]');
+		panel.open = true;
+		const updatePlaceholders = () => {
+			const list = panel.querySelector('dl');
+			list.replaceChildren();
+			const key = elements.templateId.value;
+			const items = Object.hasOwn(PLACEHOLDERS, key) ? PLACEHOLDERS[key] : [];
+			for (const item of items) {
+				const term = document.createElement('dt');
+				const token = document.createElement('code');
+				token.textContent = '{{' + item.name + '}}';
+				term.append(token);
+				const meaning = document.createElement('dd');
+				meaning.textContent = item.description || item.label || '';
+				list.append(term, meaning);
+			}
+			panel.hidden = !items.length;
+		};
+		elements.templateId.onchange = updatePlaceholders;
+		updatePlaceholders();
+		elements.language.disabled = record?.fixed === true;
 		const language = isExisting ? getText(record.language, SELECTED_LANGUAGE) : SELECTED_LANGUAGE;
 		ensureLanguageOption(elements.language, language);
 		elements.language.value = language;
 		elements.subject.value = isExisting ? getText(record.subject, '') : '';
 		elements.bodyText.value = isExisting ? getText(record.body_text, '') : '';
 		setRichTextEditorValue(elements.bodyHtml, isExisting ? getText(record.body_html, '') : '');
-		elements.enabled.value = isExisting ? rowEnabledValue(record) : '1';
-		elements.fallback.value = isExisting ? rowFallbackValue(record) : '0';
+		elements.enabled.checked = !isExisting || rowEnabledValue(record) === '1';
+		elements.fallback.checked = isExisting && rowFallbackValue(record) === '1';
 		editorDialog.open({ source: 'messageVariantEditor', record });
-		window.setTimeout(() => { elements.language.focus(); }, 0);
+		window.setTimeout(() => { (record?.fixed ? elements.subject : elements.language).focus(); }, 0);
 		return true;
 	}
 
@@ -390,8 +436,8 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 			subject: elements.subject.value,
 			body_text: elements.bodyText.value,
 			body_html: getRichTextEditorValue(elements.bodyHtml),
-			enabled: elements.enabled.value,
-			fallback: elements.fallback.value
+			enabled: elements.enabled.checked ? '1' : '0',
+			fallback: elements.fallback.checked ? '1' : '0'
 		};
 		try {
 			const response = await postJson(payload);
@@ -524,7 +570,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 			},
 			rowActions: { items: [
 				{ key: 'edit', label: tr('edit', 'Edit'), onClick(context) { openEditor(context.row); } },
-				{ key: 'delete', label: tr('delete', 'Delete'), onClick(context) { deleteRecord(context.row); } }
+				{ key: 'delete', label: tr('delete', 'Delete'), isVisible: context => !context.row.fixed && !Number(context.row.fallback), onClick(context) { deleteRecord(context.row); } }
 			] }
 		},
 		columns: [
