@@ -1,13 +1,17 @@
 <?php declare(strict_types=1);
 
-if (PHP_SAPI !== 'cli') {
-	http_response_code(404);
-	exit;
-}
-
 final class MessageHubGridBrowserFixture {
 	public function __construct(public array $_) {}
 	public function render(string $file): void { require $file; }
+}
+
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') !== __FILE__) {
+	return;
+}
+
+if (PHP_SAPI !== 'cli') {
+	http_response_code(404);
+	exit;
 }
 
 $plugin = dirname(__DIR__, 3);
