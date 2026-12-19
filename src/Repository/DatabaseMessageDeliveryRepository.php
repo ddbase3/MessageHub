@@ -101,6 +101,49 @@ final class DatabaseMessageDeliveryRepository implements IMessageDeliveryReposit
 		];
 	}
 
+	/**
+	 * Read a bounded page for an already verified native account owner.
+	 * @param string $ownerKey Exact authority-scoped key from NotificationPreferences
+	 * @param string $nativeId Verified native recipient ID
+	 * @param string $after Exclusive last record identifier, empty for first page
+	 * @param int $limit Maximum number of records, 1 to 101
+	 * @return list<array<string,mixed>> Owner records ordered by identifier
+	 * @throws \Throwable On invalid scope or storage failure; no mutation
+	 */
+	public function privacyPage(string $ownerKey, string $nativeId, string $after, int $limit): array {
+		if (!preg_match('/^[a-f0-9]{64}$/D', $ownerKey) || $limit < 1 || $limit > 101) {
+			throw new \InvalidArgumentException('Invalid messaging privacy page.');
+		}
+		$this->database->connect();
+		$where = "BINARY JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.notification_user.owner'))=" . $this->quote($ownerKey);
+		$rows = $this->database->multiQuery('SELECT id, queue_id, type_name, transport_name, status, attempts, created_at, updated_at, sent_at, message_json FROM base3_messaging_deliveries WHERE '
+			. $where . ' AND id>' . $this->quote($after) . ' ORDER BY id ASC LIMIT ' . $limit);
+		if ($this->database->isError()) {
+			throw new \RuntimeException('Messaging privacy read failed.');
+		}
+		foreach ($rows as &$row) {
+			$message = $this->serializer->decode((string)$row['message_json']);
+			unset($row['message_json']);
+			$row['message'] = $this->serializer->privacyProjection($message, $ownerKey, $nativeId);
+			$recipients = $this->database->multiQuery('SELECT kind, address, label FROM base3_messaging_recipients WHERE delivery_id='
+				. $this->quote((string)$row['id']) . ' ORDER BY id ASC');
+			if ($this->database->isError() || count($recipients) !== 1
+				|| (string)$recipients[0]['address'] !== $row['message']['recipient']['address']
+				|| (string)$recipients[0]['kind'] !== $row['message']['recipient']['kind']) {
+				throw new \RuntimeException('Delivery recipient evidence is incomplete or inconsistent.');
+			}
+			$row['recipients'] = $recipients;
+			$row['attachment_rows'] = $this->database->multiQuery(
+				'SELECT filename, mime_type, inline_flag FROM base3_messaging_attachments WHERE delivery_id='
+				. $this->quote((string)$row['id']) . ' ORDER BY id ASC');
+			if ($this->database->isError()) {
+				throw new \RuntimeException('Delivery attachment privacy read failed.');
+			}
+		}
+		unset($row);
+		return $rows;
+	}
+
 	public function eraseForOwner(string $ownerKey): void {
 		$this->ensureStorage();
 		$ids = $this->database->listQuery("SELECT id FROM base3_messaging_deliveries WHERE JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.notification_user.owner'))=" . $this->quote($ownerKey));

@@ -32,6 +32,41 @@ final class MessageSerializer {
 		return $json;
 	}
 
+	/**
+	 * Project account-addressed communication without internal metadata,
+	 * transport responses, local paths or source access references.
+	 * @param Message $message Stored message, not client-supplied JSON
+	 * @param string $ownerKey Verified recipient owner
+	 * @param string $nativeId Exact native account ID
+	 * @return array<string,mixed> Rendered communication and attachment descriptors
+	 * @throws RuntimeException For contradictory or ambiguous recipient ownership
+	 */
+	public function privacyProjection(Message $message, string $ownerKey, string $nativeId): array {
+		$identity = $message->getMetadata()['notification_user'] ?? null;
+		$recipients = $message->getRecipients();
+		if (!is_array($identity) || ($identity['owner'] ?? null) !== $ownerKey
+			|| ($identity['id'] ?? null) !== $nativeId || count($recipients) !== 1) {
+			throw new RuntimeException('Ambiguous personal messaging record.');
+		}
+		$recipient = $recipients[0];
+		return [
+			'subject' => $message->getSubject(),
+			'body_text' => $message->getBodyText(),
+			'body_html' => $message->getBodyHtml(),
+			'recipient' => [
+				'kind' => $recipient->getType(),
+				'address' => $recipient->getAddress(),
+				'name' => $recipient->getName()
+			],
+			'attachments' => array_map(static fn($attachment): array => [
+				'name' => $attachment->getName(),
+				'mime_type' => $attachment->getMimeType(),
+				'source' => $attachment->getSource(),
+				'inline' => $attachment->isInline()
+			], $message->getAttachments())
+		];
+	}
+
 	public function decode(string $json): Message {
 		$data = json_decode($json, true);
 

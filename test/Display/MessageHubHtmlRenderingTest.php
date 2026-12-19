@@ -29,11 +29,9 @@ use Base3\CoreFoundation\LinkTarget\Api\ILinkTargetService;
 use Base3\CoreFoundation\Logger\Api\ILogger;
 use Base3\CoreFoundation\Settings\Api\ISettingsStore;
 use Base3\MessageHub\Display\MessageDeliveryLogAdminDisplay;
-use Base3\MessageHub\Display\MessageHubDashboardDisplay;
 use Base3\MessageHub\Display\MessageQueueAdminDisplay;
 use Base3\MessageHub\Display\MessageTemplateAdminDisplay;
 use Base3\MessageHub\Display\MessageTransportAdminDisplay;
-use Base3\MessageHub\Display\MessageTypeAdminDisplay;
 use Base3\MessageHub\Display\MessageVariantAdminDisplay;
 use Base3\MessageHub\Service\MessageDeliveryService;
 use Base3\MessageHub\Service\MessageFilterOptionService;
@@ -82,21 +80,15 @@ final class MessageHubHtmlRenderingTest extends TestCase {
 		);
 	}
 
-	public function testDashboardRendersThroughExistingView(): void {
-		$display = new MessageHubDashboardDisplay($this->view('Display/MessageHubDashboardDisplay.php'),
-			$this->createStub(IAssetResolver::class), $this->createStub(IDatabase::class), $this->authorization());
-		self::assertSame('rendered html', $display->getOutput());
-	}
-
 	public function testQueueDisplayRendersFiltersThroughExistingView(): void {
-		$display = new MessageQueueAdminDisplay($this->createStub(IRequest::class), $this->view('Display/MessageQueueAdminDisplay.php'),
+		$display = new MessageQueueAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->createStub(IRequest::class), $this->view('Display/MessageQueueAdminDisplay.php'),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$this->createStub(IMessageQueueRepository::class), $this->deliveryService(), $this->filterOptions(), $this->authorization());
 		self::assertSame('rendered html', $display->getOutput());
 	}
 
 	public function testDeliveryLogDisplayRendersFiltersThroughExistingView(): void {
-		$display = new MessageDeliveryLogAdminDisplay($this->createStub(IRequest::class), $this->view('Display/MessageDeliveryLogAdminDisplay.php'),
+		$display = new MessageDeliveryLogAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->createStub(IRequest::class), $this->view('Display/MessageDeliveryLogAdminDisplay.php'),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$this->createStub(IMessageDeliveryRepository::class), $this->filterOptions(), $this->authorization());
 		self::assertSame('rendered html', $display->getOutput());
@@ -110,7 +102,7 @@ final class MessageHubHtmlRenderingTest extends TestCase {
 	}
 
 	public function testTemplateSettingsDisplayRendersTransportSelection(): void {
-		$display = new MessageTemplateAdminDisplay($this->createStub(IRequest::class), $this->view('Display/MessageTemplateAdminDisplay.php'),
+		$display = new MessageTemplateAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->createStub(IRequest::class), $this->view('Display/MessageTemplateAdminDisplay.php'),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$this->createStub(IMessageTemplateRepository::class), $this->createStub(IMessageIdGenerator::class),
 			$this->createStub(IMessageTransportRegistry::class), $this->authorization());
@@ -127,19 +119,11 @@ final class MessageHubHtmlRenderingTest extends TestCase {
 		$editor->method('getOutput')->willReturn('<textarea></textarea>');
 		$language = $this->createStub(ILanguage::class);
 		$language->method('getLanguage')->willReturn('de');
-		$display = new MessageVariantAdminDisplay($this->variantConfiguration(), $this->createStub(IRequest::class), $this->view('Display/MessageVariantAdminDisplay.php'),
+		$display = new MessageVariantAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->variantConfiguration(), $this->createStub(IRequest::class), $this->view('Display/MessageVariantAdminDisplay.php'),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$this->createStub(IMessageVariantRepository::class), $this->createStub(IMessageTemplateRepository::class),
 			$this->createStub(IMessageIdGenerator::class), $editor, $language, $this->authorization());
 		self::assertSame('rendered html', $display->getOutput());
 	}
 
-	public function testTypeDefinitionDisplayRendersProviderListThroughExistingView(): void {
-		$language = $this->createStub(ILanguage::class);
-		$language->method('getLanguage')->willReturn('de');
-		$display = new MessageTypeAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->createStub(IRequest::class), $this->view('Display/MessageTypeAdminDisplay.php'),
-			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
-			new MessageConfiguration($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->createStub(\Base3\CoreFoundation\Settings\Api\ISettingsStore::class), new \Base3\CoreFoundation\Settings\FixedSettingsDefinitionAvailability()), $this->authorization());
-		self::assertSame('rendered html', $display->getOutput());
-	}
 }

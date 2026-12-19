@@ -164,6 +164,18 @@ final class AccountIdentityDatabaseTest extends TestCase {
 		self::assertSame(1, $inbox->unread());
 
 		$erasure = new MessageUserDataService($db,$prefs,$inbox,$deliveries,$queue);
+		$inboxProjection = $erasure->privacyPage('42', 'inbox', '', 20);
+		self::assertCount(3, $inboxProjection);
+		self::assertArrayNotHasKey($otherId, $inboxProjection);
+		$queueProjection = $erasure->privacyPage('42', 'queue', '', 20);
+		self::assertArrayNotHasKey($otherId, $queueProjection);
+		self::assertArrayNotHasKey($technicalId, $queueProjection);
+		$deliveryProjection = $erasure->privacyPage('42', 'delivery', '', 20);
+		self::assertArrayHasKey($historicId, $deliveryProjection);
+		self::assertStringNotContainsString('/source/path', json_encode($deliveryProjection, JSON_THROW_ON_ERROR));
+		self::assertFalse($erasure->eraseInboxCopy('42', $otherId));
+		self::assertSame(1, $inbox->unread());
+
 		$db->nonQuery("CREATE TRIGGER fail_personal_queue_delete BEFORE DELETE ON base3_messaging_queue FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='test rollback'");
 		try {
 			$erasure->eraseUser(42);

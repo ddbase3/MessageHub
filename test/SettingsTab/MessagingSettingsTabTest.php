@@ -63,9 +63,9 @@ final class MessagingSettingsTabTest extends TestCase {
 	public function testAllSupportedTranslationsAreOwnedByMessageHub(): void {
 		$root = dirname(__DIR__, 2);
 		$classes = [
-			'messagingsettingstab', 'messagehubdashboardsettingstab',
+			'messagingsettingstab', 'messengersettingstab', 'mynotificationssettingstab',
 			'messagetemplateadminsettingstab', 'messagevariantadminsettingstab',
-			'messagetypeadminsettingstab', 'messagequeueadminsettingstab',
+			'messagequeueadminsettingstab',
 			'messagedeliverylogadminsettingstab', 'messagetransportadminsettingstab'
 		];
 		$languages = array_map(static fn(string $name): string => basename($name, '.ini'),
@@ -74,6 +74,19 @@ final class MessagingSettingsTabTest extends TestCase {
 		foreach ($languages as $language) {
 			$translations = parse_ini_file($root . '/lang/Settings/' . $language . '.ini', true, INI_SCANNER_RAW);
 			self::assertIsArray($translations, $language);
+			self::assertArrayNotHasKey('messagehubdashboardsettingstab', $translations);
+			self::assertArrayNotHasKey('messagetypeadminsettingstab', $translations);
+			$displayTranslations = parse_ini_file($root . '/lang/Display/' . $language . '.ini', true, INI_SCANNER_RAW);
+			self::assertIsArray($displayTranslations, $language);
+			self::assertArrayNotHasKey('messagehub_dashboard_display', $displayTranslations);
+			self::assertArrayNotHasKey('message_type_admin_display', $displayTranslations);
+			foreach (['parameters', 'standard_languages', 'allowed_channels', 'default_channels'] as $key) {
+				self::assertNotEmpty($displayTranslations['message_template_admin_display'][$key] ?? '', $language . '/' . $key);
+			}
+			$adminTranslations = parse_ini_file($root . '/lang/Administration/' . $language . '.ini', false, INI_SCANNER_RAW);
+			self::assertIsArray($adminTranslations, $language);
+			self::assertArrayNotHasKey('base3_admin_subtab_messagehubdashboarddisplay', $adminTranslations);
+			self::assertArrayNotHasKey('base3_admin_subtab_messagetypeadmindisplay', $adminTranslations);
 			foreach ($classes as $name) {
 				self::assertNotEmpty($translations[$name]['label'] ?? '', $language . '/' . $name . '/label');
 				self::assertNotEmpty($translations[$name]['description'] ?? '', $language . '/' . $name . '/description');

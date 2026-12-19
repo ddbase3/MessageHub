@@ -1,10 +1,14 @@
-<?php
+<?php declare(strict_types=1);
+
 $resolve = $this->_['resolve'];
 $modularGridCssUrl = (string) $resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css');
 $modularGridJsUrl = (string) $resolve('plugin/ClientStack/assets/modulargrid/index.js');
 $modularDialogCssUrl = (string) $resolve('plugin/ClientStack/assets/modulardialog/styles/modulardialog.css');
 $modularDialogJsUrl = (string) $resolve('plugin/ClientStack/assets/modulardialog/index.js');
 $serviceUrl = (string) $this->_['service'];
+$transferUrl = (string)$resolve('plugin/MessageHub/assets/message-grid-transfer.js');
+$rootId = 'messagehub_templates_' . bin2hex(random_bytes(8));
+$json = static fn($value): string => json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
 $transportOptions = is_array($this->_['transport_options'] ?? null) ? $this->_['transport_options'] : [];
 $translations = is_array($this->_['translations'] ?? null) ? $this->_['translations'] : [];
 $gridStrings = is_array($this->_['grid_strings'] ?? null) ? $this->_['grid_strings'] : [];
@@ -23,11 +27,6 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	.messagehub-shell { max-width: 1700px; }
 	.messagehub-shell h1 { margin: 0 0 8px 0; font-size: 24px; line-height: 1.2; font-weight: 600; }
 	.messagehub-shell p { margin: 0 0 12px 0; color: #555; max-width: 1200px; line-height: 1.45; }
-	.messagehub-grid .mg-input, .messagehub-grid .mg-select, .messagehub-grid .mg-button { min-height: 28px; font-size: 13px; }
-	.messagehub-grid input[type="search"].mg-input { width: 340px; }
-	.messagehub-grid .mg-select { width: auto; min-width: 140px; }
-	.messagehub-grid .mg-table thead th { position: sticky; top: 0; z-index: 12; background: #fff; }
-	.messagehub-grid .mg-table th, .messagehub-grid .mg-table td { padding: 6px 8px; font-size: 13px; vertical-align: top; }
 	.messagehub-top-actions { display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 	.messagehub-button { appearance: none; border: 1px solid #cfcfcf; border-radius: 4px; background: #fff; color: #222; cursor: pointer; font: inherit; font-size: 13px; line-height: 1.3; min-height: 28px; padding: 4px 10px; white-space: nowrap; }
 	.messagehub-button:hover { background: #f5f5f5; }
@@ -80,7 +79,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	.messagehub-channel label { min-height: 28px; }
 </style>
 
-<div class="messagehub-shell">
+<div class="messagehub-shell" id="<?= $e($rootId) ?>">
 	<h1><?php echo $e($t('title', 'Message templates')); ?></h1>
 	<p><?php echo $e($t('lead', 'Message templates define stable message types, labels, descriptions and optional default transports.')); ?></p>
 	<div class="messagehub-grid">
@@ -153,6 +152,10 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 </template>
 
 <script type="module">
+(async function() {
+	const root = document.getElementById(<?= $json($rootId) ?>);
+	if (!root || root.dataset.ready) return;
+	root.dataset.ready = "1";
 	const ENDPOINT_URL = <?php echo json_encode($serviceUrl, JSON_UNESCAPED_SLASHES); ?>;
 	const MODULAR_GRID_URL = <?php echo json_encode($modularGridJsUrl, JSON_UNESCAPED_SLASHES); ?>;
 	const MODULAR_DIALOG_URL = <?php echo json_encode($modularDialogJsUrl, JSON_UNESCAPED_SLASHES); ?>;
@@ -161,6 +164,21 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	const DIALOG_STRINGS = <?php echo json_encode($dialogStrings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
 	const TRANSPORT_FILTER_OPTIONS = [{ value: '', label: tr('all_transports', 'All transports') }, ...<?php echo json_encode($transportOptions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>];
 	const BATCH_SIZE = 50;
+	const formats = <?= $json($this->_['formats']) ?>;
+	const exportKeys = <?= $json($this->_['export_fields']) ?>;
+	const lifetime = new AbortController();
+	const status = root.querySelector('#messagehub-template-output');
+	const destroy = () => {
+		if (lifetime.signal.aborted) return;
+		lifetime.abort();
+		observer.disconnect();
+		window.removeEventListener('pagehide', destroy);
+		grid?.destroy();
+		editorDialog?.destroy();
+	};
+	const observer = new MutationObserver(() => { if (!root.isConnected) destroy(); });
+	observer.observe(document.body, { childList: true, subtree: true });
+	window.addEventListener('pagehide', destroy, { once: true });
 	let grid = null;
 	let editorDialog = null;
 	let editorContent = null;
@@ -182,7 +200,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	}
 
 	function log(message) {
-		const output = document.querySelector('#messagehub-template-output');
+		const output = status;
 		if(!output) { return; }
 		output.replaceChildren();
 		const label = document.createElement('strong');
@@ -215,47 +233,14 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	}
 
 	async function postJson(payload) {
-		const response = await fetch(ENDPOINT_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+		const response = await fetch(ENDPOINT_URL, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: lifetime.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
 		if(!response.ok) { throw new Error(tr('request_failed_status', 'Request failed with status {status}', { status: response.status })); }
 		return response.json();
 	}
 
 	
 	async function refreshGrid() {
-		if(!grid) {
-			return;
-		}
-
-		const commands = ['reload', 'refresh', 'reloadData', 'refreshData'];
-
-		if(typeof grid.execute === 'function') {
-			for(const commandName of commands) {
-				try {
-					const result = grid.execute(commandName);
-
-					if(result && typeof result.then === 'function') {
-						await result;
-					}
-
-					return;
-				}
-				catch(error) {}
-			}
-		}
-
-		for(const methodName of commands) {
-			if(typeof grid[methodName] === 'function') {
-				const result = grid[methodName]();
-
-				if(result && typeof result.then === 'function') {
-					await result;
-				}
-
-				return;
-			}
-		}
-
-		window.location.reload();
+		if (grid && !lifetime.signal.aborted) await grid.reload({ page: 1 });
 	}
 
 	function createEditorContent() {
@@ -439,93 +424,124 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		}
 	}
 
-	function renderState(value, row) {
-		const enabled = rowEnabledValue(row) === '1';
-		return modularGridModule.createStatusPill(enabled ? tr('enabled', 'Enabled') : tr('disabled', 'Disabled'), enabled ? 'enabled' : 'disabled');
-	}
-
-	function createTemplateActionsPlugin() {
-		return {
-			name: 'templateActions',
-			layoutContributions() {
-				return [{ zone: 'topLine1', order: 5, render() {
-					const wrapper = document.createElement('div');
-					wrapper.className = 'messagehub-top-actions';
-					const addButton = createButton('messagehub-button messagehub-button-primary', tr('add_template', 'Add template'));
-					addButton.addEventListener('click', () => openEditor(null));
-					wrapper.appendChild(addButton);
-					return wrapper;
-				} }];
-			}
-		};
-	}
-
-	const modularGridModule = await import(new URL(MODULAR_GRID_URL, document.baseURI).href);
-	let editorInitializationError = '';
 	try {
-		const modularDialogModule = await import(new URL(MODULAR_DIALOG_URL, document.baseURI).href);
-		initEditorDialog(modularDialogModule);
-		bindEditorEvents();
-	}
-	catch(error) {
-		console.error('Message template editor dialog failed:', error);
-		editorInitializationError = tr('editor_failed', 'Message template editor failed: {error}', { error: getText(error && error.message, String(error)) });
-	}
+		const modularGridModule = await import(new URL(MODULAR_GRID_URL, document.baseURI).href);
 
-	const { AjaxAdapter, ModularGrid, SearchPlugin, FiltersPlugin, HeaderMenuPlugin, InfoPlugin, ActionStatusPlugin, InfiniteScrollPlugin, RowActionsPlugin, ResetPlugin, SessionStoragePlugin } = modularGridModule;
-	const layout = { type: 'stack', children: [
-		{ type: 'zone', key: 'topLine1', className: 'messagehub-panel messagehub-panel--main' },
-		{ type: 'zone', key: 'topLine2', className: 'messagehub-panel messagehub-panel--filters' },
-		{ type: 'view', key: 'main', className: 'messagehub-main mg-admin-table-view' },
-		{ type: 'zone', key: 'statusZone', className: 'messagehub-panel messagehub-panel--status' }
-	] };
-	const adapter = new AjaxAdapter({ url: ENDPOINT_URL, method: 'POST', rowsPath: 'data', totalPath: 'total', mapRequest(request) {
-		const state = grid ? grid.getState() : {};
-		const sort = request.sortKey ? [{ key: request.sortKey, dir: request.sortDirection || 'asc', type: 'string' }] : [];
-		return { mode: 'page', page: request.page || 1, pageSize: request.pageSize || BATCH_SIZE, search: request.search || '', sort, filters: buildFilterPayload(state.filters || {}) };
-	} });
-	grid = new ModularGrid('#messagehub-template-grid', {
-		layout,
-		adapter,
-		dataMode: 'server',
-		server: {
-			searchDebounceMs: 220,
-			watchStateKeys: ['query', 'filters']
-		},
-		features: { paging: false },
-		strings: GRID_STRINGS,
-		pageSize: BATCH_SIZE,
-		plugins: [createTemplateActionsPlugin(), SearchPlugin, FiltersPlugin, HeaderMenuPlugin, InfoPlugin, ActionStatusPlugin, InfiniteScrollPlugin, RowActionsPlugin, ResetPlugin, SessionStoragePlugin],
-		pluginOptions: {
-			search: { zone: 'topLine1', order: 10, label: tr('search', 'Search'), placeholder: tr('template_search_placeholder', 'Search message type ID, label or description') },
-			filters: { zone: 'topLine2', order: 10, stateKey: 'filters', showClearButton: true, clearLabel: tr('clear_filters', 'Clear filters'), fields: [
-				{ key: 'type_name', label: tr('message_type_id', 'Message type ID'), type: 'text', placeholder: tr('message_type_id', 'Message type ID'), width: 240 },
-				{ key: 'label', label: tr('label', 'Label'), type: 'text', placeholder: tr('label', 'Label'), width: 220 },
-				{ key: 'default_transport_exact', label: tr('transport', 'Transport'), type: 'select', options: TRANSPORT_FILTER_OPTIONS },
-				{ key: 'enabled', label: tr('state', 'State'), type: 'select', options: [{ value: '', label: tr('all_states', 'All states') }, { value: '1', label: tr('enabled', 'Enabled') }, { value: '0', label: tr('disabled', 'Disabled') }] }
-			] },
-			reset: { zone: 'topLine1', order: 30, label: tr('reset', 'Reset'), sections: ['query', 'filters', 'columns'] },
-			sessionStorage: { key: 'messagehub-template-grid', sections: ['query', 'filters', 'columns'] },
-			info: { zone: 'statusZone', order: 10, displayMode: 'loaded' }, actionStatus: { zone: 'statusZone', element: document.querySelector('#messagehub-template-output') },
-			infiniteScroll: {
-				threshold: 180,
-				pageSize: BATCH_SIZE,
-				containerSelector: '.mg-table-scroll'
+		function renderState(value, row) {
+			const enabled = rowEnabledValue(row) === '1';
+			return modularGridModule.createStatusPill(enabled ? tr('enabled', 'Enabled') : tr('disabled', 'Disabled'), enabled ? 'enabled' : 'disabled');
+		}
+
+		function createTemplateActionsPlugin() {
+			return {
+				name: 'templateActions',
+				layoutContributions() {
+					return [{ zone: 'toolbar', order: 5, render() {
+						const wrapper = document.createElement('div');
+						wrapper.className = 'mg-inline-buttons';
+						const addButton = createButton('mg-button', tr('add_template', 'Add template'));
+						addButton.addEventListener('click', () => openEditor(null));
+						wrapper.appendChild(modularGridModule.addControlIcon(addButton, 'plus-lg'));
+						return wrapper;
+					} }];
+				}
+			};
+		}
+
+		const { createMessageGridTransfer } = await import(new URL(<?= $json($transferUrl) ?>, document.baseURI).href);
+		if (!root.isConnected) destroy();
+		if (lifetime.signal.aborted) return;
+		const transfer = createMessageGridTransfer({
+			mg: modularGridModule, endpoint: ENDPOINT_URL, getState: () => grid.getState(),
+			signal: lifetime.signal, status, filename: 'templates', formats, exportKeys,
+			fieldNames: { type_name: I18N.message_type_id, enabled: I18N.state,
+				allowed_transports: I18N.allowed_channels, default_transports: I18N.default_channels,
+				languages: I18N.standard_languages, placeholders: I18N.parameters },
+			labels: I18N, strings: GRID_STRINGS
+		});
+		let editorInitializationError = '';
+		try {
+			const modularDialogModule = await import(new URL(MODULAR_DIALOG_URL, document.baseURI).href);
+			if (!root.isConnected) destroy();
+			if (!lifetime.signal.aborted) initEditorDialog(modularDialogModule);
+			if (!lifetime.signal.aborted) bindEditorEvents();
+		}
+		catch(error) {
+			console.error('Message template editor dialog failed:', error);
+			editorInitializationError = tr('editor_failed', 'Message template editor failed: {error}', { error: getText(error && error.message, String(error)) });
+		}
+	
+		if (lifetime.signal.aborted) return;
+		const { AjaxAdapter, ColumnVisibilityPlugin, ModularGrid, SearchPlugin, FiltersPlugin, HeaderMenuPlugin, InfoPlugin, ActionStatusPlugin, InfiniteScrollPlugin, RowActionsPlugin, ResetPlugin, SessionStoragePlugin } = modularGridModule;
+		const layout = { type: 'stack', children: [
+			{ type: 'zone', key: 'toolbar', className: 'messagehub-panel messagehub-panel--main' },
+			{ type: 'zone', key: 'filters', className: 'messagehub-panel messagehub-panel--filters' },
+			{ type: 'view', key: 'main', className: 'messagehub-main mg-admin-table-view' },
+			{ type: 'zone', key: 'footerInfo', className: 'messagehub-panel messagehub-panel--status' }
+		] };
+		const adapter = new AjaxAdapter({ url: ENDPOINT_URL, method: 'POST', rowsPath: 'data', totalPath: 'total', fetchOptions: { credentials: 'same-origin', cache: 'no-store', signal: lifetime.signal }, mapRequest(request) {
+			const state = grid ? grid.getState() : {};
+			const sort = request.sortKey ? [{ key: request.sortKey, dir: request.sortDirection || 'asc', type: 'string' }] : [];
+			return { mode: 'page', page: request.page || 1, pageSize: request.pageSize || BATCH_SIZE, search: request.search || '', sort, filters: buildFilterPayload(state.filters || {}) };
+		} });
+		grid = new ModularGrid(root.querySelector('#messagehub-template-grid'), {
+			layout,
+			adapter,
+			dataMode: 'server',
+			server: {
+				searchDebounceMs: 220,
+				watchStateKeys: ['query', 'filters']
 			},
-			rowActions: { items: [
-				{ key: 'edit', label: tr('edit', 'Edit'), onClick(context) { openEditor(context.row); } },
-				{ key: 'delete', label: tr('delete', 'Delete'), isVisible: context => !context.row.fixed, onClick(context) { deleteRecord(context.row); } }
-			] }
-		},
-		columns: [
-			{ key: 'type_name', label: tr('message_type_id', 'Message type ID'), width: 280 },
-			{ key: 'label', label: tr('label', 'Label'), width: 260 },
-			{ key: 'description', label: tr('description', 'Description'), width: 420 },
-			{ key: 'default_transport', label: tr('transport', 'Transport'), width: 150 },
-			{ key: 'enabled_label', label: tr('state', 'State'), width: 100, render: renderState },
-			{ key: 'id', label: tr('id', 'ID'), width: 260, visible: false }
-		]
-	});
-	await grid.init();
-	log(editorInitializationError !== '' ? editorInitializationError : tr('templates_loaded', 'Templates loaded.'));
+			features: { paging: false },
+			strings: GRID_STRINGS,
+			pageSize: BATCH_SIZE,
+			plugins: [createTemplateActionsPlugin(), ...transfer.plugins, ColumnVisibilityPlugin, SearchPlugin, FiltersPlugin, HeaderMenuPlugin, InfoPlugin, ActionStatusPlugin, InfiniteScrollPlugin, RowActionsPlugin, ResetPlugin, SessionStoragePlugin],
+			pluginOptions: {
+				...transfer.pluginOptions,
+				search: { zone: 'toolbar', order: 10, label: tr('search', 'Search'), placeholder: tr('template_search_placeholder', 'Search message type ID, label or description') },
+				filters: { zone: 'filters', order: 10, stateKey: 'filters', showClearButton: true, clearLabel: tr('clear_filters', 'Clear filters'), fields: [
+					{ key: 'type_name', label: tr('message_type_id', 'Message type ID'), type: 'text', placeholder: tr('message_type_id', 'Message type ID'), width: 240 },
+					{ key: 'label', label: tr('label', 'Label'), type: 'text', placeholder: tr('label', 'Label'), width: 220 },
+					{ key: 'languages', label: I18N.standard_languages, type: 'text' },
+					{ key: 'default_transport_exact', label: tr('transport', 'Transport'), type: 'select', options: TRANSPORT_FILTER_OPTIONS },
+					{ key: 'enabled', label: tr('state', 'State'), type: 'select', options: [{ value: '', label: tr('all_states', 'All states') }, { value: '1', label: tr('enabled', 'Enabled') }, { value: '0', label: tr('disabled', 'Disabled') }] }
+				] },
+				reset: { zone: 'toolbar', order: 20, label: tr('reset', 'Reset'), sections: ['query', 'filters', 'columns', 'selection'] },
+				sessionStorage: { key: 'messagehub-template-grid', sections: ['query', 'filters', 'columns'] },
+				info: { zone: 'footerInfo', order: 10, displayMode: 'loaded' }, actionStatus: { zone: 'footerInfo', element: status },
+				infiniteScroll: {
+					threshold: 180,
+					pageSize: BATCH_SIZE,
+					containerSelector: '.mg-table-scroll'
+				},
+				rowActions: { headerMenu: { enabled: true, items: [{ type: 'columnVisibility', label: GRID_STRINGS.columns,
+					showReset: true, resetLabel: GRID_STRINGS.resetColumns }] }, items: [
+					{ key: 'edit', label: tr('edit', 'Edit'), onClick(context) { openEditor(context.row); } },
+					{ key: 'delete', label: tr('delete', 'Delete'), isVisible: context => !context.row.fixed, onClick(context) { deleteRecord(context.row); } },
+					...transfer.rowActions
+				] }
+			},
+			columns: [
+				{ key: 'type_name', label: tr('message_type_id', 'Message type ID'), width: 280 },
+				{ key: 'label', label: tr('label', 'Label'), width: 260 },
+				{ key: 'description', label: tr('description', 'Description'), width: 420 },
+				{ key: 'default_transport', label: tr('transport', 'Transport'), width: 150 },
+				{ key: 'enabled_label', label: tr('state', 'State'), width: 100, render: renderState },
+				{ key: 'languages', label: I18N.standard_languages, width: 145, visible: false,
+					render: value => modularGridModule.createCellPills(value ? value.split(', ') : []) },
+				{ key: 'parameters', label: I18N.parameters, width: 310, visible: false },
+				{ key: 'id', label: tr('id', 'ID'), width: 260, visible: false }
+			]
+		});
+		grid.events.on('data:error', () => { if (!lifetime.signal.aborted) status.textContent = I18N.error; });
+		await grid.init();
+		if (!lifetime.signal.aborted) log(editorInitializationError !== '' ? editorInitializationError : tr('templates_loaded', 'Templates loaded.'));
+	} catch (error) {
+		if (!lifetime.signal.aborted) {
+			console.error('Message template grid initialization failed:', error);
+			status.textContent = I18N.error;
+		}
+		destroy();
+	}
+})();
 </script>

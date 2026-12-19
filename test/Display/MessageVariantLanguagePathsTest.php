@@ -49,7 +49,7 @@ final class MessageVariantLanguagePathsTest extends TestCase {
 			$ids = $this->createStub(IMessageIdGenerator::class);
 			$ids->method('createId')->willReturn('var-generated');
 		}
-		return new MessageVariantAdminDisplay($this->variantConfiguration(), $request, $view ?? $this->createStub(IMvcView::class),
+		return new MessageVariantAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->variantConfiguration(), $request, $view ?? $this->createStub(IMvcView::class),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$repository, $templates ?? $this->createStub(IMessageTemplateRepository::class), $ids,
 			$editor ?? $this->createStub(IRichTextEditorDisplay::class), $language, $auth);

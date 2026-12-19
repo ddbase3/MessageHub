@@ -80,10 +80,13 @@ final class MessageConfiguration {
 			if (isset($settings['manual'])) {
 				throw new LogicException('Manual template conflicts with definition: ' . $id);
 			}
+			$languages = array_keys($def->getDefaultVariants());
+			sort($languages, SORT_STRING);
 			$rows[$id] = array_replace($def->getDefaultSettings(),
 				array_intersect_key($settings['fields'] ?? [], ['enabled' => true, 'default_transport' => true, 'allowed_transports' => true, 'default_transports' => true]),
 				['id' => $id, 'type_name' => $id, 'label' => $def->getLabel(), 'description' => $def->getDescription(),
-				'scope_type' => 'global', 'scope_id' => '', 'fixed' => true, 'defaults' => $def->getDefaultSettings()]);
+				'scope_type' => 'global', 'scope_id' => '', 'fixed' => true, 'defaults' => $def->getDefaultSettings(),
+					'languages' => implode(', ', $languages), 'placeholders' => $def->getPlaceholders()]);
 		}
 		foreach ($stored as $id => $record) {
 			if (!isset($record['manual']) || isset($definitions[$id])) {
@@ -101,12 +104,10 @@ final class MessageConfiguration {
 
 	public function summaries(): array {
 		$rows = [];
-		foreach ($this->definitions() as $id => $def) {
-			if ($this->availability->isAvailable($def)) {
-				$languages = array_keys($def->getDefaultVariants());
-				sort($languages, SORT_STRING);
-				$rows[] = ['name' => $id, 'label' => $def->getLabel(), 'description' => $def->getDescription(),
-					'placeholders' => $def->getPlaceholders(), 'languages' => implode(', ', $languages)];
+		foreach ($this->templates() as $id => $template) {
+			if ($template['fixed']) {
+				$rows[] = ['name' => $id, 'label' => $template['label'], 'description' => $template['description'],
+					'placeholders' => $template['placeholders'], 'languages' => $template['languages']];
 			}
 		}
 		return $rows;

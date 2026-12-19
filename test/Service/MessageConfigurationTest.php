@@ -21,7 +21,7 @@ final class NoticeDefinition extends AbstractMessageTypeDefinition {
 	public function getLabel(): string { return 'Notice'; }
 	public function getDescription(): string { return 'Demo'; }
 	public function getSchema(): array { return []; }
-	public function getPlaceholders(): array { return []; }
+	public function getPlaceholders(): array { return [['name' => 'value', 'description' => 'Value']]; }
 	public function getDefaultVariants(): array {
 		return [
 			'en' => ['subject' => 'Hello', 'body_text' => 'Text', 'body_html' => '', 'fallback_flag' => true],
@@ -68,6 +68,22 @@ final class MessageConfigurationTest extends TestCase {
 		self::assertCount(1, $config->summaries());
 		self::assertSame('de, en', $config->summaries()[0]['languages']);
 		self::assertSame(0, $this->writes);
+	}
+
+	public function testAdminRowsKeepDefinitionMetadataAndManualTemplatesSeparate(): void {
+		$repository = new SettingsMessageTemplateRepository($this->configuration());
+		$fixed = $repository->page([])['rows'][0];
+		self::assertTrue($fixed['fixed']);
+		self::assertSame('de, en', $fixed['languages']);
+		self::assertSame([['name' => 'value', 'description' => 'Value']], $fixed['placeholders']);
+		self::assertSame('value', $fixed['parameters']);
+		self::assertSame(0, $this->writes);
+		$repository->save(new MessageTemplate('manual', 'manual', 'Manual'));
+		$rows = array_column($repository->page([])['rows'], null, 'id');
+		self::assertFalse($rows['manual']['fixed']);
+		self::assertSame('', $rows['manual']['languages']);
+		self::assertSame([], $rows['manual']['placeholders']);
+		self::assertSame('de, en', $rows['notice']['languages']);
 	}
 
 	public function testSparseOverrideAndReset(): void {
@@ -200,24 +216,35 @@ final class MessageConfigurationTest extends TestCase {
 		$map->method('getInstanceByInterfaceName')->willReturn(new \Base3\Vizion\Export\JsonReportExporter());
 		$request = $this->createStub(\Base3\CoreFoundation\Api\IRequest::class);
 		$request->method('server')->willReturn('POST');
-		$data = ['format'=>'json','scope'=>'selected','fields'=>['id','placeholders'],'ids'=>['notice']];
+		$data = ['mode' => 'export', 'format' => 'json', 'scope' => 'selected', 'fields' => ['id', 'placeholders'], 'ids' => ['notice', 'manual'], 'search' => 'not-in-either-row'];
 		$request->method('getJsonBody')->willReturn($data, array_replace($data, ['ids'=>['notice','unknown']]),
-			array_replace($data, ['fields'=>['secret']]));
+			array_replace($data, ['fields'=>['secret']]),
+			array_replace($data, ['scope' => 'filtered', 'search' => 'Manual']));
 		$auth = $this->createStub(\Base3\CoreFoundation\Authorization\Api\IAuthorizationService::class);
 		$auth->method('getDefaultAuthority')->willReturn('test-authority');
 		$allow = \Base3\CoreFoundation\Authorization\Dto\AuthorizationDecision::allow();
-		$auth->method('decide')->willReturn($allow, $allow, $allow, \Base3\CoreFoundation\Authorization\Dto\AuthorizationDecision::deny());
-		$display = new \Base3\MessageHub\Display\MessageTypeAdminDisplay($map, $request,
+		$auth->method('decide')->willReturn($allow, $allow, $allow, $allow, \Base3\CoreFoundation\Authorization\Dto\AuthorizationDecision::deny());
+		$repository = new SettingsMessageTemplateRepository($this->configuration());
+		$repository->save(new MessageTemplate('manual', 'manual', 'Manual'));
+		$writes = $this->writes;
+		$display = new \Base3\MessageHub\Display\MessageTemplateAdminDisplay($map, $request,
 			$this->createStub(\Base3\CoreFoundation\Api\IMvcView::class),
 			$this->createStub(\Base3\CoreFoundation\Api\IAssetResolver::class),
-			$this->createStub(\Base3\CoreFoundation\LinkTarget\Api\ILinkTargetService::class), $this->configuration(), $auth);
+			$this->createStub(\Base3\CoreFoundation\LinkTarget\Api\ILinkTargetService::class), $repository,
+			$this->createStub(\Base3\MessagingFoundation\Api\IMessageIdGenerator::class),
+			$this->createStub(\Base3\MessagingFoundation\Api\IMessageTransportRegistry::class), $auth);
 		$result = json_decode($display->getOutput('json'), true);
 		self::assertTrue($result['ok']);
 		$rows = json_decode($result['content'], true)['rows'];
 		self::assertSame(['id','placeholders'], array_keys($rows[0]));
-		self::assertSame('notice', $rows[0]['id']);
+		self::assertSame(['manual', 'notice'], array_column($rows, 'id'));
+		self::assertSame([['name' => 'value', 'description' => 'Value']], $rows[1]['placeholders']);
+		self::assertSame($writes, $this->writes);
 		self::assertFalse(json_decode($display->getOutput('json'), true)['ok']);
 		self::assertFalse(json_decode($display->getOutput('json'), true)['ok']);
+		$filtered = json_decode($display->getOutput('json'), true);
+		self::assertTrue($filtered['ok']);
+		self::assertSame(['manual'], array_column(json_decode($filtered['content'], true)['rows'], 'id'));
 		self::assertSame('', $display->getOutput('json'));
 		http_response_code(200);
 	}
@@ -250,7 +277,7 @@ final class MessageConfigurationTest extends TestCase {
 		$admin = new \Base3\MessageHub\Display\MessageTransportAdminDisplay(
 			$request, $view, $assets, $links, $registry, $this->store, $auth);
 		$editor = new \Base3\MessageHub\Display\MessageTemplateAdminDisplay(
-			$request, $view, $assets, $links, $templates, new \Base3\MessageHub\Service\MessageIdGenerator(), $registry, $auth);
+			$map, $request, $view, $assets, $links, $templates, new \Base3\MessageHub\Service\MessageIdGenerator(), $registry, $auth);
 		$request->method('getJsonBody')->willReturn(
 			['mode' => 'set-enabled', 'name' => 'inapp', 'enabled' => true],
 			['mode' => 'set-enabled', 'name' => 'smtp', 'enabled' => true],

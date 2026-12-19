@@ -18,6 +18,7 @@
 namespace Base3\MessageHub\Test\Display;
 
 use Base3\CoreFoundation\Api\IAssetResolver;
+use Base3\CoreFoundation\Api\IClassMap;
 use Base3\CoreFoundation\Api\IMvcView;
 use Base3\CoreFoundation\Api\IRequest;
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
@@ -36,9 +37,10 @@ final class MessageVariantAdminDisplayTest extends TestCase {
 
 	use \Base3\MessageHub\Test\Fixture\VariantConfigurationFixture;
 
-	private function display(array $payload, IMessageVariantRepository $repository, bool $allowed = true): MessageVariantAdminDisplay {
+	private function display(array $payload, IMessageVariantRepository $repository, bool $allowed = true, string $method = 'POST'): MessageVariantAdminDisplay {
 		$request = $this->createStub(IRequest::class);
 		$request->method('getJsonBody')->willReturn($payload);
+		$request->method('server')->willReturn($method);
 		$language = $this->createStub(ILanguage::class);
 		$language->method('getLanguage')->willReturn('en');
 		$auth = $this->createStub(IAuthorizationService::class);
@@ -46,7 +48,15 @@ final class MessageVariantAdminDisplayTest extends TestCase {
 		$auth->method('decide')->willReturn($allowed ? AuthorizationDecision::allow() : AuthorizationDecision::deny());
 		$ids = $this->createStub(IMessageIdGenerator::class);
 		$ids->method('createId')->willReturn('var-new');
-		return new MessageVariantAdminDisplay($this->variantConfiguration(), $request, $this->createStub(IMvcView::class),
+		$map = $this->createStub(IClassMap::class);
+		$map->method('getInstanceByInterfaceName')->willReturnCallback(
+			static fn($interface, $name) => match ($name) {
+				'jsonreportexporter' => new \Base3\Vizion\Export\JsonReportExporter(),
+				'csvreportexporter' => new \Base3\Vizion\Export\CsvReportExporter(),
+				default => null
+			}
+		);
+		return new MessageVariantAdminDisplay($map, $this->variantConfiguration(), $request, $this->createStub(IMvcView::class),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$repository, $this->createStub(IMessageTemplateRepository::class), $ids,
 			$this->createStub(IRichTextEditorDisplay::class), $language, $auth);
@@ -110,6 +120,45 @@ final class MessageVariantAdminDisplayTest extends TestCase {
 		$result = json_decode($this->display(['mode' => 'delete', 'id' => 'v1'], $repository)->getOutput('json'), true);
 		self::assertFalse($result['ok']);
 		self::assertSame('cannot delete', $result['error']);
+	}
+
+
+	public function testExportUsesAuthorizedListAndRejectsUnknownIdsAndFields(): void {
+		$repository = $this->createMock(IMessageVariantRepository::class);
+		$repository->expects(self::never())->method('save');
+		$repository->expects(self::never())->method('delete');
+		$repository->method('page')->willReturn(['rows' => [
+			['id' => 'a', 'subject' => 'First', 'body_html' => '<b>Template</b>', 'defaults' => 'Private'],
+			['id' => 'b', 'subject' => 'Second']
+		], 'total' => 2]);
+		$data = ['mode' => 'export', 'format' => 'json', 'scope' => 'selected',
+			'fields' => ['id', 'body_html'], 'ids' => ['a', 'b'], 'search' => 'no visible match'];
+		$result = json_decode($this->display($data, $repository)->getOutput('json'), true);
+		self::assertTrue($result['ok']);
+		$rows = json_decode($result['content'], true)['rows'];
+		self::assertSame(['a', 'b'], array_column($rows, 'id'));
+		self::assertSame('<b>Template</b>', $rows[0]['body_html']);
+		self::assertSame(['id', 'body_html'], array_keys($rows[0]));
+		self::assertFalse(json_decode($this->display(array_replace($data, ['ids' => ['absent']]), $repository)->getOutput('json'), true)['ok']);
+		self::assertFalse(json_decode($this->display(array_replace($data, ['fields' => ['defaults']]), $repository)->getOutput('json'), true)['ok']);
+		$filtered = json_decode($this->display(array_replace($data, ['scope' => 'filtered', 'search' => 'First']), $repository)->getOutput('json'), true);
+		self::assertTrue($filtered['ok']);
+		self::assertSame(['a'], array_column(json_decode($filtered['content'], true)['rows'], 'id'));
+		$csv = json_decode($this->display(array_replace($data, ['format' => 'csv', 'scope' => 'all', 'fields' => ['id', 'subject']]), $repository)->getOutput('json'), true);
+		self::assertTrue($csv['ok']);
+		self::assertStringContainsString('a,First', $csv['content']);
+		self::assertStringContainsString('b,Second', $csv['content']);
+	}
+
+	public function testExportDenialAndWrongRequestMethodDoNotReadRows(): void {
+		$repository = $this->createMock(IMessageVariantRepository::class);
+		$repository->expects(self::never())->method('page');
+		$data = ['mode' => 'export', 'format' => 'json', 'scope' => 'all', 'fields' => ['id']];
+		try {
+			self::assertSame('', $this->display($data, $repository, false)->getOutput('json'));
+			self::assertSame(403, http_response_code());
+		} finally { http_response_code(200); }
+		self::assertFalse(json_decode($this->display($data, $repository, true, 'GET')->getOutput('json'), true)['ok']);
 	}
 
 }

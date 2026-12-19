@@ -86,19 +86,7 @@ trait AdminDisplayTrait {
 	}
 
 	private function repositoryListPage(callable $loader, array $request): array {
-		$rows = $this->loadAllRepositoryRows($loader, $request);
-		$rows = $this->filterListRows($rows, $request);
-		$this->sortListRows($rows, $request);
-
-		$total = count($rows);
-		$page = max(1, (int)($request['page'] ?? 1));
-		$pageSize = max(1, min(250, (int)($request['pageSize'] ?? 50)));
-		$offset = max(0, ($page - 1) * $pageSize);
-
-		return [
-			'rows' => array_slice($rows, $offset, $pageSize),
-			'total' => $total
-		];
+		return $this->listPageFromRows($this->loadAllRepositoryRows($loader, $request), $request);
 	}
 
 	private function loadAllRepositoryRows(callable $loader, array $request): array {

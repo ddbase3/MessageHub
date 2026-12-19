@@ -9,5 +9,5 @@ final class MessengerSettingsTab extends AbstractFeatureSettingsTab {
 
 	public function getParentTabName(): ?string { return MessagingSettingsTab::getName(); }
 	public function getDisplayName(): ?string { return 'messengerdisplay'; }
-	public function getOrder(): int { return 116; }
+	public function getOrder(): int { return 10; }
 }

@@ -92,6 +92,29 @@ final class NotificationPreferencesTest extends TestCase {
 		$p->save('demo', ['smtp']);
 	}
 
+	public function testApprovedOwnerObjectionUsesExistingDeliveryCheck(): void {
+		self::assertTrue($this->preferences->stillAllowed($this->message, 'inapp'));
+		$this->preferences->saveForOwner('42', 'demo', []);
+		self::assertFalse($this->preferences->stillAllowed($this->message, 'inapp'));
+		self::assertSame([], $this->preferences->privacyRecords('42')['choice:demo']['channels']);
+	}
+
+	public function testPrivacyReadIncludesRemovedTemplatesAndDisabledDestinationsWithoutTransportSecrets(): void {
+		$owner = $this->preferences->ownerKey('42');
+		$this->records['messaging_preferences'][$owner] = ['templates' => ['removed' => ['channels' => ['smtp']]]];
+		$this->records['messaging_transports']['disabled'] = [
+			'enabled' => false,
+			'token' => 'hidden',
+			'verified_destinations' => '{"42":{"address":"own"},"43":{"address":"other"}}'
+		];
+		$records = $this->preferences->privacyRecords('42');
+		self::assertSame(['smtp'], $records['choice:removed']['channels']);
+		self::assertSame('own', $records['destination:disabled']['address']);
+		$json = json_encode($records, JSON_THROW_ON_ERROR);
+		self::assertStringNotContainsString('other', $json);
+		self::assertStringNotContainsString('hidden', $json);
+	}
+
 	public function testAdministrativeRestrictionDoesNotExpandToAllChannels(): void {
 		$this->template = new MessageTemplate('demo','demo','Demo', allowedTransports:['smtp'], defaultTransports:['smtp']);
 		self::assertSame(['smtp'], $this->preferences->rows()[0]['channels']);

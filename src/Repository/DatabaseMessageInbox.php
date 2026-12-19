@@ -43,6 +43,28 @@ final class DatabaseMessageInbox implements IUnreadMessageCount {
 		$this->check();
 	}
 
+	/**
+	 * Read a bounded page for an already verified native account owner.
+	 * @param string $ownerKey Exact authority-scoped key from NotificationPreferences
+	 * @param string $after Exclusive last record identifier, empty for first page
+	 * @param int $limit Maximum number of records, 1 to 101
+	 * @return list<array<string,mixed>> Owner records ordered by identifier
+	 * @throws \Throwable On invalid scope or storage failure; no mutation
+	 */
+	public function privacyPage(string $ownerKey, string $after, int $limit): array {
+		if (!preg_match('/^[a-f0-9]{64}$/D', $ownerKey) || $limit < 1 || $limit > 101) {
+			throw new \InvalidArgumentException('Invalid messaging privacy page.');
+		}
+		$this->database->connect();
+		$where = 'owner_key=' . $this->quote($ownerKey);
+		$rows = $this->database->multiQuery('SELECT queue_id, type_name, subject, body_text, received_at, read_at, archived FROM base3_messaging_inbox WHERE '
+			. $where . ' AND queue_id>' . $this->quote($after) . ' ORDER BY queue_id ASC LIMIT ' . $limit);
+		if ($this->database->isError()) {
+			throw new \RuntimeException('Messaging privacy read failed.');
+		}
+		return $rows;
+	}
+
 	/** Called by the account erasure operation, not by a user-facing action. */
 	public function eraseForOwner(string $ownerKey): void {
 		$this->database->connect();
@@ -92,6 +114,28 @@ final class DatabaseMessageInbox implements IUnreadMessageCount {
 		return $row;
 	}
 
+	/**
+	 * Delete precisely one inbox copy for a verified owner. Never deletes the
+	 * underlying source document or an unrelated recipient's inbox.
+	 * @param string $ownerKey Exact key from NotificationPreferences
+	 * @param string $id Queue identifier of the inbox copy
+	 * @return bool Whether a row was removed; absent is a safe no-op
+	 * @throws \Throwable On invalid input or database failure
+	 */
+	public function deleteForOwner(string $ownerKey, string $id): bool {
+		if (!preg_match('/^[a-f0-9]{64}$/D', $ownerKey) || $id === '' || strlen($id) > 80) {
+			throw new \InvalidArgumentException('Invalid inbox erasure scope.');
+		}
+		$this->database->connect();
+		return $this->deleteWhere('owner_key=' . $this->quote($ownerKey) . ' AND queue_id=' . $this->quote($id));
+	}
+
+	private function deleteWhere(string $where): bool {
+		$this->database->nonQuery('DELETE FROM base3_messaging_inbox WHERE ' . $where);
+		$this->check();
+		return $this->database->affectedRows() > 0;
+	}
+
 	public function change(string $mode, string $id): void {
 		$where = $this->scope();
 		if ($mode !== 'read_all') {
@@ -100,12 +144,15 @@ final class DatabaseMessageInbox implements IUnreadMessageCount {
 		} else {
 			$where .= ' AND archived=0 AND read_at IS NULL';
 		}
+		if ($mode === 'delete') {
+			$this->deleteWhere($where);
+			return;
+		}
 		$sql = match ($mode) {
 			'read', 'read_all' => 'UPDATE base3_messaging_inbox SET read_at=COALESCE(read_at,' . $this->quote($this->now()) . ')',
 			'unread' => 'UPDATE base3_messaging_inbox SET read_at=NULL',
 			'archive' => 'UPDATE base3_messaging_inbox SET archived=1',
 			'restore' => 'UPDATE base3_messaging_inbox SET archived=0',
-			'delete' => 'DELETE FROM base3_messaging_inbox',
 			default => throw new RuntimeException('Unknown inbox action.')
 		};
 		$this->database->nonQuery($sql . ' WHERE ' . $where);

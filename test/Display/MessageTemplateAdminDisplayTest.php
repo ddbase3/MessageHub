@@ -41,7 +41,7 @@ final class MessageTemplateAdminDisplayTest extends TestCase {
 		$auth->method('decide')->willReturn($allowed ? AuthorizationDecision::allow() : AuthorizationDecision::deny());
 		$ids = $this->createStub(IMessageIdGenerator::class);
 		$ids->method('createId')->willReturn('tpl-new');
-		return new MessageTemplateAdminDisplay($request, $this->createStub(IMvcView::class),
+		return new MessageTemplateAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $request, $this->createStub(IMvcView::class),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$templates ?? $this->createStub(IMessageTemplateRepository::class), $ids,
 			$transports ?? $this->createStub(IMessageTransportRegistry::class), $auth);

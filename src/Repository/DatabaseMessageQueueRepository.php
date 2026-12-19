@@ -37,6 +37,35 @@ final class DatabaseMessageQueueRepository implements IMessageQueueRepository {
 		$this->serializer = new MessageSerializer();
 	}
 
+	/**
+	 * Read a bounded page for an already verified native account owner.
+	 * @param string $ownerKey Exact authority-scoped key from NotificationPreferences
+	 * @param string $nativeId Verified native recipient ID
+	 * @param string $after Exclusive last record identifier, empty for first page
+	 * @param int $limit Maximum number of records, 1 to 101
+	 * @return list<array<string,mixed>> Owner records ordered by identifier
+	 * @throws \Throwable On invalid scope or storage failure; no mutation
+	 */
+	public function privacyPage(string $ownerKey, string $nativeId, string $after, int $limit): array {
+		if (!preg_match('/^[a-f0-9]{64}$/D', $ownerKey) || $limit < 1 || $limit > 101) {
+			throw new \InvalidArgumentException('Invalid messaging privacy page.');
+		}
+		$this->database->connect();
+		$where = "BINARY JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.notification_user.owner'))=" . $this->quote($ownerKey);
+		$rows = $this->database->multiQuery('SELECT id, type_name, transport_name, status, attempts, priority, not_before, created_at, updated_at, processed_at, message_json FROM base3_messaging_queue WHERE '
+			. $where . ' AND id>' . $this->quote($after) . ' ORDER BY id ASC LIMIT ' . $limit);
+		if ($this->database->isError()) {
+			throw new \RuntimeException('Messaging privacy read failed.');
+		}
+		foreach ($rows as &$row) {
+			$message = $this->serializer->decode((string)$row['message_json']);
+			unset($row['message_json']);
+			$row['message'] = $this->serializer->privacyProjection($message, $ownerKey, $nativeId);
+		}
+		unset($row);
+		return $rows;
+	}
+
 	public function eraseForOwner(string $ownerKey): void {
 		$this->ensureStorage();
 		$this->database->nonQuery("DELETE FROM base3_messaging_queue WHERE JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.notification_user.owner'))=" . $this->quote($ownerKey));

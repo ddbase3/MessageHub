@@ -18,6 +18,7 @@
 namespace Base3\MessageHub\Test\Display;
 
 use Base3\CoreFoundation\Api\IAssetResolver;
+use Base3\CoreFoundation\Api\IClassMap;
 use Base3\CoreFoundation\Api\IMvcView;
 use Base3\CoreFoundation\Api\IRequest;
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
@@ -38,9 +39,10 @@ final class MessageQueueAdminDisplayTest extends TestCase {
 
 	use \Base3\MessageHub\Test\Fixture\NotificationFixture;
 
-	private function display(array $payload, IMessageQueueRepository $queue, bool $allowed = true): MessageQueueAdminDisplay {
+	private function display(array $payload, IMessageQueueRepository $queue, bool $allowed = true, string $method = 'POST'): MessageQueueAdminDisplay {
 		$request = $this->createStub(IRequest::class);
 		$request->method('getJsonBody')->willReturn($payload);
+		$request->method('server')->willReturn($method);
 		$authorization = $this->createStub(IAuthorizationService::class);
 		$authorization->method('getDefaultAuthority')->willReturn('base3');
 		$authorization->method('decide')->willReturn($allowed ? AuthorizationDecision::allow() : AuthorizationDecision::deny());
@@ -48,7 +50,15 @@ final class MessageQueueAdminDisplayTest extends TestCase {
 			$this->createStub(IMessageDeliveryRepository::class), $queue, $this->createStub(IEventManager::class), $this->createStub(ILogger::class));
 		$db = $this->createStub(IDatabase::class);
 		$filter = new MessageFilterOptionService($db);
-		return new MessageQueueAdminDisplay($request, $this->createStub(IMvcView::class),
+		$map = $this->createStub(IClassMap::class);
+		$map->method('getInstanceByInterfaceName')->willReturnCallback(
+			static fn($interface, $name) => match ($name) {
+				'jsonreportexporter' => new \Base3\Vizion\Export\JsonReportExporter(),
+				'csvreportexporter' => new \Base3\Vizion\Export\CsvReportExporter(),
+				default => null
+			}
+		);
+		return new MessageQueueAdminDisplay($map, $request, $this->createStub(IMvcView::class),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$queue, $delivery, $filter, $authorization);
 	}
@@ -108,6 +118,45 @@ final class MessageQueueAdminDisplayTest extends TestCase {
 		self::assertSame(1, $result['total']);
 		self::assertSame('b', $result['data'][0]['id']);
 		self::assertSame('match', $result['appliedSearch']);
+	}
+
+
+	public function testExportUsesAuthorizedListAndRejectsUnknownIdsAndFields(): void {
+		$queue = $this->createMock(IMessageQueueRepository::class);
+		$queue->expects(self::never())->method('cancel');
+		$queue->expects(self::never())->method('claimNext');
+		$queue->method('page')->willReturn(['rows' => [
+			['id' => 'a', 'subject' => 'First', 'last_error' => 'Retry later', 'message_json' => 'Private'],
+			['id' => 'b', 'subject' => 'Second']
+		], 'total' => 2]);
+		$data = ['mode' => 'export', 'format' => 'json', 'scope' => 'selected',
+			'fields' => ['id', 'last_error'], 'ids' => ['a', 'b'], 'search' => 'no visible match'];
+		$result = json_decode($this->display($data, $queue)->getOutput('json'), true);
+		self::assertTrue($result['ok']);
+		$rows = json_decode($result['content'], true)['rows'];
+		self::assertSame(['a', 'b'], array_column($rows, 'id'));
+		self::assertSame('Retry later', $rows[0]['last_error']);
+		self::assertSame(['id', 'last_error'], array_keys($rows[0]));
+		self::assertFalse(json_decode($this->display(array_replace($data, ['ids' => ['absent']]), $queue)->getOutput('json'), true)['ok']);
+		self::assertFalse(json_decode($this->display(array_replace($data, ['fields' => ['message_json']]), $queue)->getOutput('json'), true)['ok']);
+		$filtered = json_decode($this->display(array_replace($data, ['scope' => 'filtered', 'search' => 'First']), $queue)->getOutput('json'), true);
+		self::assertTrue($filtered['ok']);
+		self::assertSame(['a'], array_column(json_decode($filtered['content'], true)['rows'], 'id'));
+		$csv = json_decode($this->display(array_replace($data, ['format' => 'csv', 'scope' => 'all', 'fields' => ['id', 'subject']]), $queue)->getOutput('json'), true);
+		self::assertTrue($csv['ok']);
+		self::assertStringContainsString('a,First', $csv['content']);
+		self::assertStringContainsString('b,Second', $csv['content']);
+	}
+
+	public function testExportDenialAndWrongRequestMethodDoNotReadRows(): void {
+		$queue = $this->createMock(IMessageQueueRepository::class);
+		$queue->expects(self::never())->method('page');
+		$data = ['mode' => 'export', 'format' => 'json', 'scope' => 'all', 'fields' => ['id']];
+		try {
+			self::assertSame('', $this->display($data, $queue, false)->getOutput('json'));
+			self::assertSame(403, http_response_code());
+		} finally { http_response_code(200); }
+		self::assertFalse(json_decode($this->display($data, $queue, true, 'GET')->getOutput('json'), true)['ok']);
 	}
 
 }

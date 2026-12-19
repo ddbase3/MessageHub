@@ -21,6 +21,7 @@ use Base3\CoreFoundation\Usermanager\Permission;
 use Base3\CoreFoundation\Authorization\Dto\AuthorizationRequest;
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
 use Base3\CoreFoundation\Api\IAssetResolver;
+use Base3\CoreFoundation\Api\IClassMap;
 use Base3\CoreFoundation\Api\IDisplay;
 use Base3\CoreFoundation\Api\IMvcView;
 use Base3\CoreFoundation\Api\IRequest;
@@ -28,13 +29,20 @@ use Base3\CoreFoundation\LinkTarget\Api\ILinkTargetService;
 use Base3\MessageHub\Service\MessageDeliveryService;
 use Base3\MessageHub\Service\MessageFilterOptionService;
 use Base3\MessagingFoundation\Api\IMessageQueueRepository;
+use InvalidArgumentException;
 use Throwable;
 
 final class MessageQueueAdminDisplay implements IDisplay {
 
-	use AdminDisplayTrait;
+	use MessageGridTrait;
+
+	private const EXPORT_FIELDS = [
+		'id', 'created_at', 'status', 'type_name', 'subject',
+		'transport_name', 'attempts', 'last_error'
+	];
 
 	public function __construct(
+		private readonly IClassMap $classMap,
 		private readonly IRequest $request,
 		private readonly IMvcView $view,
 		private readonly IAssetResolver $assetResolver,
@@ -79,6 +87,7 @@ final class MessageQueueAdminDisplay implements IDisplay {
 		$gridStrings = $this->view->getBricks('clientstack_modulargrid');
 		$gridStrings = is_array($gridStrings) ? $gridStrings : [];
 		$this->view->setTemplate('Display/MessageQueueAdminDisplay.php');
+		$this->configureExport();
 		$this->view->assign('translations', $translations);
 		$this->view->assign('grid_strings', $gridStrings);
 		$this->view->assign('service', $this->linkTargetService->getLink(['name' => self::getName(), 'out' => 'json']));
@@ -90,9 +99,18 @@ final class MessageQueueAdminDisplay implements IDisplay {
 
 	private function handleJson(bool $final): string {
 		try {
+			if (!headers_sent()) {
+				header('Cache-Control: private, no-store');
+			}
 			$payload = $this->request->getJsonBody();
 			if(!is_array($payload)) { $payload = []; }
 			$mode = (string)($payload['mode'] ?? 'page');
+			if (($payload['mode'] ?? '') === 'export') {
+				if ($this->request->server('REQUEST_METHOD', '') !== 'POST') {
+					throw new InvalidArgumentException();
+				}
+				return $this->json($this->exportRecords($payload), $final);
+			}
 			if($mode === 'process') {
 				$count = $this->deliveryService->processBatch((int)($payload['limit'] ?? 10));
 				return $this->json(['ok' => true, 'mode' => 'process', 'processed' => $count], $final);
@@ -102,10 +120,17 @@ final class MessageQueueAdminDisplay implements IDisplay {
 				return $this->json(['ok' => true, 'mode' => 'cancel'], $final);
 			}
 			$request = $this->normalizeListRequest($payload);
-			$page = $this->repositoryListPage(fn(array $listRequest): array => $this->queueRepository->page($listRequest), $request);
-			return $this->json($this->pageResponse($page, $request), $final);
+			return $this->json($this->listPage($request), $final);
 		} catch(Throwable $exception) {
 			return $this->json(['ok' => false, 'error' => $exception->getMessage()], $final);
 		}
+	}
+
+	private function listPage(array $request): array {
+		$page = $this->repositoryListPage(
+			fn(array $listRequest): array => $this->queueRepository->page($listRequest),
+			$request
+		);
+		return $this->pageResponse($page, $request);
 	}
 }

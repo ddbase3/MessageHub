@@ -9,5 +9,5 @@ final class MynotificationsSettingsTab extends AbstractFeatureSettingsTab {
 
 	public function getParentTabName(): ?string { return MessagingSettingsTab::getName(); }
 	public function getDisplayName(): ?string { return 'mynotificationsdisplay'; }
-	public function getOrder(): int { return 117; }
+	public function getOrder(): int { return 15; }
 }

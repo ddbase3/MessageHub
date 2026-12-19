@@ -21,6 +21,7 @@ use Base3\CoreFoundation\Usermanager\Permission;
 use Base3\CoreFoundation\Authorization\Dto\AuthorizationRequest;
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
 use Base3\CoreFoundation\Api\IAssetResolver;
+use Base3\CoreFoundation\Api\IClassMap;
 use Base3\CoreFoundation\Api\IDisplay;
 use Base3\CoreFoundation\Api\IMvcView;
 use Base3\CoreFoundation\Api\IRequest;
@@ -30,14 +31,21 @@ use Base3\MessagingFoundation\Api\IMessageIdGenerator;
 use Base3\MessagingFoundation\Api\IMessageTemplateRepository;
 use Base3\MessagingFoundation\Api\IMessageVariantRepository;
 use Base3\MessagingFoundation\Dto\MessageVariant;
+use InvalidArgumentException;
 use Throwable;
 use Base3\UiFoundation\Api\IRichTextEditorDisplay;
 
 final class MessageVariantAdminDisplay implements IDisplay {
 
-	use AdminDisplayTrait;
+	use MessageGridTrait;
+
+	private const EXPORT_FIELDS = [
+		'id', 'template_id', 'type_name', 'language', 'subject',
+		'body_text', 'body_html', 'enabled', 'fallback'
+	];
 
 	public function __construct(
+		private readonly IClassMap $classMap,
 		private readonly \Base3\MessageHub\Service\MessageConfiguration $configuration,
 		private readonly IRequest $request,
 		private readonly IMvcView $view,
@@ -70,7 +78,8 @@ final class MessageVariantAdminDisplay implements IDisplay {
 			http_response_code(403);
 			return '';
 		}
- return strtolower($out) === 'json' ? $this->handleJson($final) : $this->handleHtml(); }
+		return strtolower($out) === 'json' ? $this->handleJson($final) : $this->handleHtml();
+	}
 
 	private function handleHtml(): string {
 		$languageOptions = $this->getLanguageOptions();
@@ -87,6 +96,7 @@ final class MessageVariantAdminDisplay implements IDisplay {
 		$dialogStrings = is_array($dialogStrings) ? $dialogStrings : [];
 		$bodyHtmlEditor = $this->renderBodyHtmlEditor($translations);
 		$this->view->setTemplate('Display/MessageVariantAdminDisplay.php');
+		$this->configureExport();
 		$this->view->assign('translations', $translations);
 		$this->view->assign('grid_strings', $gridStrings);
 		$this->view->assign('dialog_strings', $dialogStrings);
@@ -121,9 +131,18 @@ final class MessageVariantAdminDisplay implements IDisplay {
 
 	private function handleJson(bool $final): string {
 		try {
+			if (!headers_sent()) {
+				header('Cache-Control: private, no-store');
+			}
 			$payload = $this->request->getJsonBody();
 			if(!is_array($payload)) { $payload = []; }
 			$mode = (string)($payload['mode'] ?? 'page');
+			if (($payload['mode'] ?? '') === 'export') {
+				if ($this->request->server('REQUEST_METHOD', '') !== 'POST') {
+					throw new InvalidArgumentException();
+				}
+				return $this->json($this->exportRecords($payload), $final);
+			}
 			if($mode === 'save') {
 				$id = trim((string)($payload['id'] ?? ''));
 				if($id === '') { $id = $this->idGenerator->createId('var'); }
@@ -153,11 +172,18 @@ final class MessageVariantAdminDisplay implements IDisplay {
 				return $this->json(['ok' => true, 'mode' => 'delete'], $final);
 			}
 			$request = $this->normalizeListRequest($payload);
-			$page = $this->repositoryListPage(fn(array $listRequest): array => $this->variantRepository->page($listRequest), $request);
-			return $this->json($this->pageResponse($page, $request), $final);
+			return $this->json($this->listPage($request), $final);
 		} catch(Throwable $exception) {
 			return $this->json(['ok' => false, 'error' => $exception->getMessage()], $final);
 		}
+	}
+
+	private function listPage(array $request): array {
+		$page = $this->repositoryListPage(
+			fn(array $listRequest): array => $this->variantRepository->page($listRequest),
+			$request
+		);
+		return $this->pageResponse($page, $request);
 	}
 
 	/**

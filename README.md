@@ -206,11 +206,9 @@ MessageHub/
 │   ├── Display/
 │   │   ├── AdminDisplayTrait.php
 │   │   ├── MessageDeliveryLogAdminDisplay.php
-│   │   ├── MessageHubDashboardDisplay.php
 │   │   ├── MessageQueueAdminDisplay.php
 │   │   ├── MessageTemplateAdminDisplay.php
 │   │   ├── MessageTransportAdminDisplay.php
-│   │   ├── MessageTypeAdminDisplay.php
 │   │   └── MessageVariantAdminDisplay.php
 │   ├── Job/
 │   │   ├── MessageDeliveryCleanupJob.php
@@ -235,11 +233,9 @@ MessageHub/
 └── tpl/
     └── Display/
         ├── MessageDeliveryLogAdminDisplay.php
-        ├── MessageHubDashboardDisplay.php
         ├── MessageQueueAdminDisplay.php
         ├── MessageTemplateAdminDisplay.php
         ├── MessageTransportAdminDisplay.php
-        ├── MessageTypeAdminDisplay.php
         └── MessageVariantAdminDisplay.php
 ```
 
@@ -736,21 +732,7 @@ In `Base3IliasLab`, they are usually exposed under:
 Messaging
 ```
 
-### 9.1 Dashboard
-
-Technical name:
-
-```text
-messagehubdashboarddisplay
-```
-
-Purpose:
-
-```text
-Shows queue and delivery summary information.
-```
-
-### 9.2 Templates
+### 9.1 Templates
 
 Technical name:
 
@@ -772,7 +754,7 @@ Supports:
 * edit templates
 * delete templates
 
-### 9.3 Variants
+### 9.2 Variants
 
 Technical name:
 
@@ -794,11 +776,11 @@ Supports:
 * edit variants
 * delete variants
 
-### 9.4 Message types
+### 9.3 Definition metadata in Templates
 
-The read-only messagetypeadmindisplay shows the active application definitions. Its feature is messagetypeadminsettingstab.
+The Templates grid includes the registered definitions and manual templates. The column selector exposes the built-in languages and declared placeholders. Manual templates have no definition metadata. The separate read-only Message types view and its feature have been removed; definition discovery, stored overrides, and Variants remain unchanged.
 
-### 9.5 Queue
+### 9.4 Queue
 
 Technical name:
 
@@ -819,7 +801,7 @@ Supports:
 * cancel messages
 * process a batch manually
 
-### 9.6 Deliveries
+### 9.5 Deliveries
 
 Technical name:
 
@@ -841,7 +823,7 @@ Supports:
 * inspect serialized message data
 * inspect result metadata
 
-### 9.7 Transports
+### 9.6 Transports
 
 Technical name:
 
@@ -1265,10 +1247,8 @@ messagehubplugin
 messagequeueworkerjob
 messagedeliverycleanupjob
 messagehubcheck
-messagehubdashboarddisplay
 messagetemplateadmindisplay
 messagevariantadmindisplay
-messagetypeadmindisplay
 messagequeueadmindisplay
 messagedeliverylogadmindisplay
 messagetransportadmindisplay
@@ -1376,8 +1356,7 @@ Recommended first setup:
 5. Open Messaging -> Transports.
 6. Configure the default transport.
 7. Set from_address for PHPMailer.
-8. Open Messaging -> Message types.
-10. Open Messaging -> Templates and Variants.
+8. Open Messaging -> Templates and Variants.
 11. Adjust texts if needed.
 12. Enqueue a test message.
 13. Run the queue worker or process a queue batch manually.
@@ -1481,7 +1460,7 @@ Check:
 Then run:
 
 ```text
-Messaging -> Message types
+Messaging -> Templates
 ```
 
 ### 20.5 Template exists but rendering fails
@@ -1899,9 +1878,11 @@ MessageHub then handles rendering, queueing, delivery, retrying and logging.
 
 ## Settings navigation ownership
 
-MessageHub contributes its own Messaging root tab and individual
-Dashboard, Templates, Variants, Message types, Queue, Deliveries, and Transports
-tabs from `src/SettingsTab/`. Every child also implements `IFeature` with its
+MessageHub contributes its own Messaging root tab. Its child tabs are
+Messenger, My notifications, Templates, Variants, Queue,
+Deliveries, and Transports, in that order, subject to their own permissions.
+Other plugins can contribute their own entries. The standalone Dashboard and Message types tabs
+and their displays have been removed. Every MessageHub child implements `IFeature` with its
 own `feature/<tab getName()>` permission, evaluated by
 `IAuthorizationService`. Its user-facing names, descriptions, and feature labels
 are stored exclusively under `MessageHub/lang/Settings/` for all supported
@@ -1938,7 +1919,7 @@ For personal phone or Telegram transports, the administrator must verify ownersh
 
 Send a rendered Message without explicit recipients via IMessageService::notify. The application must supply the trusted native ID only. MessageHub verifies the account through IUsermanager, uses the stable authority-scoped native ID for ownership, and resolves current permitted destinations. Renaming a login does not alter selections, inbox ownership or pending delivery. Each active destination gets one queue entry in a batch transaction. An empty personal selection suppresses delivery, reset removes the preference. The worker checks current identity, destination and feature before delivery. Withdrawal cancels that channel. Verification errors enter the normal failure path. Do not retry the whole batch on a single external delivery failure.
 
-The types, inbox and preferences grids use the installed Vizion report exporters. JSON preserves structured values. CSV flattens scalar values, encodes nested values and protects formula-like strings. Each authorized export is limited to 250 records and 8 MiB of rendered data. Inbox export covers list metadata across the user's own folders and excludes body and documents.
+The templates, variants, queue, deliveries, inbox and preferences grids use the installed Vizion report exporters. JSON preserves structured values. CSV flattens scalar values, encodes nested values and protects formula-like strings. Each authorized export is limited to 250 records and 8 MiB of rendered data. Inbox export covers list metadata across the user's own folders and excludes body and documents. Variant export includes the configured plain-text and HTML template bodies, language, identifiers and activation/fallback flags. Queue and delivery exports use only their existing list metadata, including visible subject and diagnostic error text, never the serialized message, attachments or delivery recipient details. The existing display permissions authorize each request independently. Column selection and clipboard are shared through the same ModularGrid plugins.
 
 DatabaseMessageInbox implements MessagingFoundation's IUnreadMessageCount and is bound under that interface as an alias. The personal inbox authorizes each query and excludes archived messages. Its grid publishes base3:messenger-unread on document with the current number after successful loads and null on access denial. It has no dependency on a website header.
 
@@ -1963,3 +1944,11 @@ Personal settings use one `messaging_preferences` dataset per authority-scoped o
 Migration 004 converts existing login-based personal owner keys to the native ID key. It uses stored legacy identity snapshots and, only when necessary, the native user catalog to attribute old inbox and preference hashes. It preserves selections, read/archive state and direct-address messages. The previous installation's IDs must not already have been reassigned while old account data remained. Resolve any unattributable hashes or conflicting choices against the backup before upgrading. The migration fails before writes in those cases; do not mark it applied manually. Stop requests and workers and back up the operational database, SettingsStore and migration history together. If the stores use separate backends, restore the complete backup on a failed upgrade before retrying.
 
 Integration tests: `test/Integration/AccountIdentityDatabaseTest.php` requires a dedicated empty MySQL/MariaDB schema named with the prefix `base3_test_`. Set `BASE3_MESSAGEHUB_TEST_DB`, `BASE3_TEST_DB_HOST`, `BASE3_TEST_DB_USER` and `BASE3_TEST_DB_PASSWORD`. The test creates fixtures and tables and leaves them in that disposable schema. It exercises migration, login changes, worker authorization, withdrawal, deletion rollback and ID reuse.
+
+## PrivacyDesk owner participation
+
+See [PRIVACY.md](PRIVACY.md#privacydesk-owner-participation) for the request scopes, export projection, and actual retention and processing boundaries. No new required deployment configuration.
+
+### Verification
+
+The owner participant and repository tests live in this module’s `test/` directory. Run PHP lint and the module PHPUnit suite on the supported PHP version; run the existing identity/erasure integration fixture against a dedicated, empty `base3_test_*` MySQL/MariaDB database. Do not run that fixture against production. The supplied archive was checked for ZIP integrity, exact differential scope, repeat extraction, PHP lexical structure and all twelve translation catalogs. PHP and PHPUnit were unavailable in the build environment; execution and concurrent host verification are not certified.

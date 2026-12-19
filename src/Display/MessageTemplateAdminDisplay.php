@@ -21,6 +21,7 @@ use Base3\CoreFoundation\Usermanager\Permission;
 use Base3\CoreFoundation\Authorization\Dto\AuthorizationRequest;
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
 use Base3\CoreFoundation\Api\IAssetResolver;
+use Base3\CoreFoundation\Api\IClassMap;
 use Base3\CoreFoundation\Api\IDisplay;
 use Base3\CoreFoundation\Api\IMvcView;
 use Base3\CoreFoundation\Api\IRequest;
@@ -34,9 +35,15 @@ use Throwable;
 
 final class MessageTemplateAdminDisplay implements IDisplay {
 
-	use AdminDisplayTrait;
+	use MessageGridTrait;
+
+	private const EXPORT_FIELDS = [
+		'id', 'type_name', 'label', 'description', 'enabled', 'default_transport',
+		'allowed_transports', 'default_transports', 'languages', 'placeholders'
+	];
 
 	public function __construct(
+		private readonly IClassMap $classMap,
 		private readonly IRequest $request,
 		private readonly IMvcView $view,
 		private readonly IAssetResolver $assetResolver,
@@ -66,7 +73,8 @@ final class MessageTemplateAdminDisplay implements IDisplay {
 			http_response_code(403);
 			return '';
 		}
- return strtolower($out) === 'json' ? $this->handleJson($final) : $this->handleHtml(); }
+		return strtolower($out) === 'json' ? $this->handleJson($final) : $this->handleHtml();
+	}
 
 	private function handleHtml(): string {
 		$this->view->setPath(dirname(__DIR__, 2));
@@ -80,6 +88,7 @@ final class MessageTemplateAdminDisplay implements IDisplay {
 		$dialogStrings = $this->view->getBricks('clientstack_modulardialog');
 		$dialogStrings = is_array($dialogStrings) ? $dialogStrings : [];
 		$this->view->setTemplate('Display/MessageTemplateAdminDisplay.php');
+		$this->configureExport();
 		$this->view->assign('translations', $translations);
 		$this->view->assign('grid_strings', $gridStrings);
 		$this->view->assign('dialog_strings', $dialogStrings);
@@ -91,9 +100,18 @@ final class MessageTemplateAdminDisplay implements IDisplay {
 
 	private function handleJson(bool $final): string {
 		try {
+			if (!headers_sent()) {
+				header('Cache-Control: private, no-store');
+			}
 			$payload = $this->request->getJsonBody();
 			if(!is_array($payload)) { $payload = []; }
 			$mode = (string)($payload['mode'] ?? 'page');
+			if ($mode === 'export') {
+				if ($this->request->server('REQUEST_METHOD', '') !== 'POST') {
+					throw new InvalidArgumentException();
+				}
+				return $this->json($this->exportRecords($payload), $final);
+			}
 			if($mode === 'save') {
 				$id = trim((string)($payload['id'] ?? ''));
 				$existing = null;
@@ -139,11 +157,18 @@ final class MessageTemplateAdminDisplay implements IDisplay {
 				return $this->json(['ok' => true, 'mode' => 'delete'], $final);
 			}
 			$request = $this->normalizeListRequest($payload);
-			$page = $this->repositoryListPage(fn(array $listRequest): array => $this->templateRepository->page($listRequest), $request);
-			return $this->json($this->pageResponse($page, $request), $final);
+			return $this->json($this->listPage($request), $final);
 		} catch(Throwable $exception) {
 			return $this->json(['ok' => false, 'error' => $exception->getMessage()], $final);
 		}
+	}
+
+	private function listPage(array $request): array {
+		$page = $this->repositoryListPage(
+			fn(array $listRequest): array => $this->templateRepository->page($listRequest),
+			$request
+		);
+		return $this->pageResponse($page, $request);
 	}
 
 	private function getTransportOptions(array $translations = []): array {

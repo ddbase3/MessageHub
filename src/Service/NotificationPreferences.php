@@ -126,7 +126,23 @@ final class NotificationPreferences {
 	}
 
 	public function save(string $id, ?array $selection): void {
-		$user = $this->current(MynotificationsSettingsTab::getName());
+		$this->persistChoice($this->current(MynotificationsSettingsTab::getName()), $id, $selection);
+	}
+
+	/**
+	 * Apply a verified owner's approved channel choice using the same validation
+	 * as personal settings. An empty list explicitly opts out; null resets.
+	 * @param string $nativeId Exact native account ID, authorized by the caller
+	 * @param string $id Exact template identifier
+	 * @param array|null $selection Selected available channels or reset
+	 * @return void
+	 * @throws RuntimeException On invalid selection or unavailable template
+	 */
+	public function saveForOwner(string $nativeId, string $id, ?array $selection): void {
+		$this->persistChoice($this->recipient($nativeId), $id, $selection);
+	}
+
+	private function persistChoice(User $user, string $id, ?array $selection): void {
 		$template = $this->templates->getById($id);
 		if (!$template || !$template->isEnabled() || $template->getScopeType() !== 'global') {
 			throw new RuntimeException('Unavailable message type.');
@@ -153,6 +169,60 @@ final class NotificationPreferences {
 			$this->settings->set(self::GROUP, $key, $account);
 		}
 		$this->settings->save();
+	}
+
+	/**
+	 * Return raw account choices and verified destinations, even when a
+	 * template or transport is disabled. Never export transport configuration.
+	 * @param string $id Exact verified native account ID
+	 * @return array<string,array<string,mixed>> Records keyed for stable pagination
+	 * @throws \Throwable On invalid stored personal settings
+	 */
+	public function privacyRecords(string $id): array {
+		$account = $this->settings->get(self::GROUP, $this->ownerKey($id), []);
+		$records = [];
+		$templates = $account['templates'] ?? [];
+		if (!is_array($templates)) {
+			throw new RuntimeException('Invalid personal selection.');
+		}
+		foreach ($templates as $templateId => $record) {
+			if (!is_array($record) || !is_array($record['channels'] ?? null) || !array_is_list($record['channels'])) {
+				throw new RuntimeException('Invalid personal selection.');
+			}
+			foreach ($record['channels'] as $channel) {
+				if (!is_string($channel)) {
+					throw new RuntimeException('Invalid personal selection.');
+				}
+			}
+			$records['choice:' . $templateId] = [
+				'kind' => 'notification_choice',
+				'template_id' => (string)$templateId,
+				'channels' => $record['channels']
+			];
+		}
+		foreach ($this->settings->getGroup('messaging_transports') as $name => $settings) {
+			if (!isset($settings['verified_destinations']) || $settings['verified_destinations'] === '') {
+				continue;
+			}
+			$entries = json_decode((string)$settings['verified_destinations'], true, 512, JSON_THROW_ON_ERROR);
+			if (!is_array($entries)) {
+				throw new RuntimeException('Invalid verified destinations.');
+			}
+			if (!array_key_exists($id, $entries)) {
+				continue;
+			}
+			$entry = $entries[$id];
+			if (!is_array($entry) || !is_string($entry['address'] ?? null)) {
+				throw new RuntimeException('Invalid verified destination.');
+			}
+			$records['destination:' . $name] = [
+				'kind' => 'verified_destination',
+				'transport_name' => (string)$name,
+				'address' => $entry['address']
+			];
+		}
+		ksort($records, SORT_STRING);
+		return $records;
 	}
 
 	/** Remove all choices and verified destinations, including disabled transports and removed templates. */

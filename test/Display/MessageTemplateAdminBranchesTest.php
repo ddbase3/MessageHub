@@ -49,7 +49,7 @@ final class MessageTemplateAdminBranchesTest extends TestCase {
 			$ids = $this->createStub(IMessageIdGenerator::class);
 			$ids->method('createId')->willReturn('template-new');
 		}
-		return new MessageTemplateAdminDisplay($request, $view ?? $this->createStub(IMvcView::class),
+		return new MessageTemplateAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $request, $view ?? $this->createStub(IMvcView::class),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$repository, $ids, $registry, $auth);
 	}
