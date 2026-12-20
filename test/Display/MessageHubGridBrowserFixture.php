@@ -39,16 +39,36 @@ if (($argv[2] ?? '') === 'demo') {
 	]))->render($plugin . '/MessageHubDemo/tpl/Display/MessageHubDemoAdminDisplay.php');
 	exit;
 }
+if (in_array($argv[2] ?? '', ['audience', 'single_user'], true)) {
+	$single = $argv[2] === 'single_user';
+	$catalog = parse_ini_file($plugin . '/ClientStack/lang/Display/' . $lang . '.ini', true, INI_SCANNER_RAW);
+	(new MessageHubGridBrowserFixture([
+		'rows'=>$single ? [['kind'=>'user','value'=>'','config'=>'{}']] : [['kind'=>'group','value'=>'development','config'=>'{}']],
+		'groups'=>['development'], 'criteria'=>[], 'roleOptions'=>[['id'=>4,'label'=>'Editor']],
+		'singleUser'=>$single, 'translations'=>$catalog['authorization_audience_editor'],
+		'userSearchEndpoint'=>'/audience.json', 'userSearchScope'=>'mailingaudienceusersearchscope',
+		'csrf'=>'demo', 'modularSelectModuleUrl'=>'/plugin/ClientStack/assets/modularselect/index.js'
+	]))->render($plugin . '/ClientStack/tpl/Display/AuthorizationAudienceEditorView.php');
+	exit;
+}
 [$section, $template] = match ($argv[2] ?? '') {
 	'template' => ['message_template_admin_display', 'MessageTemplateAdminDisplay'],
 	'variant' => ['message_variant_admin_display', 'MessageVariantAdminDisplay'],
 	'queue' => ['message_queue_admin_display', 'MessageQueueAdminDisplay'],
 	'delivery' => ['message_delivery_log_admin_display', 'MessageDeliveryLogAdminDisplay'],
 	'transport' => ['message_transport_admin_display', 'MessageTransportAdminDisplay'],
+	'mailings' => ['messagemailingadmindisplay', 'MessageMailingAdminDisplay'],
 	'inbox' => ['messengerdisplay', 'MessengerDisplay'],
 	'preferences' => ['mynotificationsdisplay', 'MyNotificationsDisplay'],
 	default => ['message_template_admin_display', 'MessageTemplateAdminDisplay']
 };
+$editorAssets = '';
+if (($argv[2] ?? '') === 'mailings') {
+	ob_start();
+	(new MessageHubGridBrowserFixture(['selectCss'=>'/plugin/ClientStack/assets/modularselect/styles/modularselect.css']))
+		->render($plugin . '/ClientStack/tpl/Display/AuthorizationAudienceEditorAssets.php');
+	$editorAssets = ob_get_clean();
+}
 $strings = parse_ini_file($plugin . '/MessageHub/lang/Display/' . $lang . '.ini', true, INI_SCANNER_RAW);
 (new MessageHubGridBrowserFixture([
 	'resolve' => static fn($path) => '/' . $path, 'service' => '/messages.json',
@@ -60,6 +80,14 @@ $strings = parse_ini_file($plugin . '/MessageHub/lang/Display/' . $lang . '.ini'
 	'languageOptions' => [['value'=>'de','label'=>'Deutsch']], 'selectedLanguage'=>'de',
 	'bodyHtmlEditor' => '<textarea id="messagehub-variant-body-html"></textarea>',
 	'placeholders' => ['demo' => [['name'=>'user_name','description'=>'Name <b>Test</b>']]],
-	'formats' => ['json','csv'], 'export_fields' => ['id'], 'csrf' => 'demo', 'dialog_strings' => $strings['clientstack_modulardialog'],
+	'formats' => ['json','csv'],
+	'export_fields' => match ($template) {
+		'MessageTransportAdminDisplay' => ['name','label','is_enabled','is_default'],
+		'MessageMailingAdminDisplay' => ['id','label','description','plugin','enabled','policy','policy_data_text','audience','last','status'],
+		default => ['id']
+	},
+	'editor_assets' => $editorAssets,
+	'schema_translations' => $strings['message_transport_schema'],
+	'csrf' => 'demo', 'dialog_strings' => $strings['clientstack_modulardialog'],
 	'grid_strings' => $strings['clientstack_modulargrid']
 ]))->render($plugin . '/MessageHub/tpl/Display/' . $template . '.php');

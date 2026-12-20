@@ -45,7 +45,7 @@ final class MessageTransportConfigurationBranchesTest extends TestCase {
 			$registry->method('getTransports')->willReturn(['null' => new NullMessageTransport()]);
 			$registry->method('getDefaultTransportName')->willReturn('null');
 		}
-		return new MessageTransportAdminDisplay($request, $this->createStub(IMvcView::class),
+		return new MessageTransportAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $request, $this->createStub(IMvcView::class),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$registry, $settings, $auth);
 	}

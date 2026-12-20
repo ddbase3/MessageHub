@@ -577,7 +577,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 				] }
 			},
 			columns: [
-				{ key: 'type_name', label: tr('template', 'Template'), width: 220 },
+				{ key: 'type_name', label: tr('template', 'Template'), width: 220, render: value => modularGridModule.createCellLabel(value, { icon: 'boxes' }) },
 				{ key: 'language', label: tr('language', 'Language'), width: 130, render: renderLanguage },
 				{ key: 'subject', label: tr('subject', 'Subject'), width: 360 },
 				{ key: 'body_text_preview', label: tr('body_preview', 'Body preview'), width: 520 },
@@ -587,6 +587,8 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		});
 		grid.events.on('data:error', () => { if (!lifetime.signal.aborted) status.textContent = I18N.error; });
 		await grid.init();
+		const requestedMailing = window.location ? new URL(window.location.href).searchParams.get('mailing') : null;
+		if (requestedMailing && /^[a-z0-9._-]{1,160}$/.test(requestedMailing)) grid.setSearch(requestedMailing);
 		if (!lifetime.signal.aborted && !grid.getState().data.error) log(editorInitializationError !== '' ? editorInitializationError : tr('variants_loaded', 'Variants loaded.'));
 	} catch (error) {
 		if (!lifetime.signal.aborted) {

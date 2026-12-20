@@ -80,17 +80,110 @@ final class AccountIdentityDatabaseTest extends TestCase {
 		$templates->method('listAll')->willReturn([$template]);
 		$registry = $this->createStub(IMessageTransportRegistry::class);
 		$registry->method('getTransportSettings')->willReturn(['enabled'=>true]);
-		$prefs = new NotificationPreferences($users, $auth, $store, $templates, $registry);
+		$state = $this->createStub(\Base3\CoreFoundation\State\Api\IStateStore::class);
+		$runtime = [];
+		$state->method('get')->willReturnCallback(static function ($key,$default=null) use (&$runtime) { return $runtime[$key] ?? $default; });
+		$state->method('set')->willReturnCallback(static function ($key,$value) use (&$runtime) { $runtime[$key]=$value; });
+		$state->method('delete')->willReturnCallback(static function ($key) use (&$runtime) { unset($runtime[$key]); return true; });
+		$definition = new class extends \Base3\MessagingFoundation\Base\AbstractMailingDefinition {
+			public static function getName(): string { return 'mailingfixture'; }
+			public static function getId(): string { return 'demo'; }
+			public function getLabel(): string { return 'Demo'; }
+			public function getDescription(): string { return 'Synthetic mailing'; }
+			public function getPlaceholders(): array { return []; }
+			public function getDefaultVariants(): array { return []; }
+			public function generate(array $configuration, User $recipient, \Base3\MessagingFoundation\Dto\MailingExecutionContext $context): \Base3\MessagingFoundation\Dto\MailingContent {
+				return new \Base3\MessagingFoundation\Dto\MailingContent([]);
+			}
+		};
+		$policy = new \Base3\Core\Worker\Policy\Timing\ManualOnlyJobPolicy($state);
+		$classes = $this->createStub(IClassMap::class);
+		$classes->method('getInstancesByInterface')->willReturnCallback(static fn($interface) => match($interface) {
+			\Base3\MessagingFoundation\Api\IMailingDefinition::class => [$definition],
+			\Base3\CoreFoundation\Worker\Api\IJobExecutionPolicy::class => [$policy],
+			default => []
+		});
+		$classes->method('getInstanceByInterfaceName')->willReturnCallback(static fn($interface,$name) => $name==='manualonlyjobpolicy' ? $policy : null);
+		$audiences = $this->createStub(\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog::class);
+		$member = true;
+		$audiences->method('matchesAudience')->willReturnCallback(static function ($user,$expression) use (&$member) {
+			return $member && (string)$user->id === '42' && $expression !== [];
+		});
+		$mailings = new \Base3\MessageHub\Service\MailingConfiguration($classes,$store,
+			new \Base3\CoreFoundation\Settings\FixedSettingsDefinitionAvailability(),$audiences);
+		$prefs = new NotificationPreferences($users, $auth, $store, $templates, $registry, $mailings, $audiences);
 		$inbox = new DatabaseMessageInbox($db, $prefs);
 		$logger = $this->createStub(ILogger::class);
 		$registry->method('getTransport')->willReturn(new InAppMessageTransport(
 			$this->createStub(IConfigValueResolver::class), $logger, $this->createStub(ITranslation::class), $inbox));
 		$ids = new MessageIdGenerator();
 		$queue = new DatabaseMessageQueueRepository($db, $ids);
+		$mailing = new Message('demo','Regular mailing','Body',metadata:[
+			'mailing'=>['id'=>'demo','run'=>str_repeat('a',32),'mode'=>'regular'],
+			'notification_user'=>['id'=>'42','owner'=>$prefs->ownerKey('42')]
+		]);
+		$firstMailing = $queue->insert($mailing,'smtp',100,null);
+		$messengerMailing = $queue->insert($mailing,'inapp',100,null);
+		self::assertNotSame($firstMailing,$messengerMailing);
+		self::assertSame($messengerMailing,$queue->insert($mailing,'inapp',100,null));
+		self::assertSame(2,(int)$db->scalarQuery("SELECT COUNT(*) FROM base3_messaging_queue"));
+		self::assertSame($firstMailing,$queue->insert($mailing,'smtp',100,null));
+		self::assertSame(1,(int)$db->scalarQuery("SELECT COUNT(*) FROM base3_messaging_queue WHERE id='$firstMailing'"));
+		// Emulate the accepted queue ID of a prior release while retaining the same semantic identity.
+		$oldMailingId = 'que_m_' . hash('sha256', json_encode(['demo',str_repeat('a',32),$prefs->ownerKey('42')],JSON_THROW_ON_ERROR));
+		$db->nonQuery("UPDATE base3_messaging_queue SET id='$oldMailingId' WHERE id='$firstMailing'");
+		self::assertSame($oldMailingId,$queue->insert($mailing,'smtp',100,null));
+		self::assertSame(2,(int)$db->scalarQuery("SELECT COUNT(*) FROM base3_messaging_queue"));
+		$db->nonQuery("DELETE FROM base3_messaging_queue WHERE id IN ('$oldMailingId','$messengerMailing')");
 		$deliveries = new DatabaseMessageDeliveryRepository($db, $ids);
 		$events = $this->createStub(IEventManager::class);
 		$worker = new MessageDeliveryService($prefs, $this->createStub(IClassMap::class), $registry, $deliveries, $queue, $events, $logger);
 		$service = new MessageService($prefs, new MessageQueueService($queue, $events), $worker, $registry);
+		// Exercise complete regular mailing generation and inbox delivery without an email address.
+		$variants = $this->createStub(\Base3\MessagingFoundation\Api\IMessageVariantRepository::class);
+		$variants->method('getForTemplate')->willReturn(new \Base3\MessagingFoundation\Dto\MessageVariant('variant','demo','en','Mailing subject','Mailing body'));
+		$recipients = new \Base3\MessageHub\Service\MailingRecipients($users,$audiences,$prefs);
+		$mailingService = new \Base3\MessageHub\Service\MailingService(
+			new \Base3\MessageHub\Service\MessageRenderer($templates,$variants),$service,$auth,$recipients);
+		$mailingWorker = new \Base3\MessageHub\Job\MessageHubMailingWorkerJob($mailings,$recipients,$mailingService,$state,new ArrayConfiguration([]),$logger);
+		$requestKey = $mailingWorker::key('demo','requested');
+		$mailings->save('demo',['enabled'=>false,'audience'=>['criterion'=>'base3useridcriterion','config'=>['user_ids'=>['42']]],'policy'=>$definition->getDefaultPolicy(),'configuration'=>[]]);
+		$accounts['42']->email = '';
+		$prefs->save('demo',['inapp']);
+		$actor = null;
+		$runtime[$requestKey] = 'request-1';
+		$mailingWorker->go();
+		self::assertSame('complete',$runtime[$mailingWorker::key('demo','status')]);
+		self::assertGreaterThan(0,$runtime[$mailingWorker::key('demo','last')]);
+		self::assertSame(1,(int)$db->scalarQuery("SELECT COUNT(*) FROM base3_messaging_queue WHERE transport_name='inapp'"));
+		$mailingWorker->go();
+		self::assertSame(1,(int)$db->scalarQuery("SELECT COUNT(*) FROM base3_messaging_queue"));
+		$worker->processBatch();
+		$actor = $accounts['42'];
+		self::assertSame(1,$inbox->unread());
+		self::assertSame(1,(int)$db->scalarQuery("SELECT COUNT(*) FROM base3_messaging_queue WHERE status='sent'"));
+
+		$runtime[$requestKey] = 'request-2';
+		$actor = null;
+		$mailingWorker->go();
+		$member = false;
+		$worker->processBatch();
+		self::assertSame(1,(int)$db->scalarQuery("SELECT COUNT(*) FROM base3_messaging_queue WHERE status='cancelled'"));
+		$actor = $accounts['42'];
+		self::assertSame(1,$inbox->unread());
+		$prefs->save('demo',[]);
+		$member = true;
+		$runtime[$requestKey] = 'request-3';
+		$mailingWorker->go();
+		self::assertSame(2,(int)$db->scalarQuery("SELECT COUNT(*) FROM base3_messaging_queue"));
+		// Restore the empty disposable test database before the independent identity migration scenario.
+		foreach (['base3_messaging_attachments','base3_messaging_recipients','base3_messaging_deliveries','base3_messaging_inbox','base3_messaging_queue'] as $table) {
+			$db->nonQuery('DELETE FROM ' . $table);
+		}
+		$prefs->save('demo',null);
+		$store->remove(\Base3\MessageHub\Service\MailingConfiguration::GROUP,'demo');
+		$store->save();
+		$accounts['42']->email = 'alice@example.org';
 		$old = hash('sha256', json_encode(['test-authority','42','old-alice'], JSON_THROW_ON_ERROR));
 		$legacy = new Message('demo','Old','Body', recipients:[new MessageAddress('user','42')],
 			metadata:['notification_user'=>['id'=>'42','login'=>'old-alice','owner'=>$old]]);

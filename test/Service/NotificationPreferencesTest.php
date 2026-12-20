@@ -64,6 +64,30 @@ final class NotificationPreferencesTest extends TestCase {
 			metadata: ['notification_user' => ['id'=>'42','owner'=>$this->preferences->owner($this->user)]]);
 	}
 
+	public function testMailingUsesIdenticalSelectedChannelsEvenWithoutEmail(): void {
+		$p = $this->preferences;
+		$probe = new Message('demo','Mailing','Body',metadata:['mailing'=>['id'=>'demo']]);
+		$users = $this->createStub(IUsermanager::class);
+		$recipients = new \Base3\MessageHub\Service\MailingRecipients($users, null, $p);
+		$this->user->email = '';
+		$p->save('demo', ['inapp']);
+		self::assertSame('eligible', $recipients->reason('demo', $this->user));
+		self::assertSame(['inapp'=>'42'], $p->destinations($this->user,$probe));
+		$p->save('demo', ['twiliosms']);
+		self::assertSame('eligible', $recipients->reason('demo', $this->user));
+		self::assertSame(['twiliosms'=>'+49301234567'], $p->destinations($this->user,$probe));
+		$this->user->email = 'alice@example.org';
+		$p->save('demo', ['inapp','smtp','twiliosms']);
+		self::assertSame(['inapp'=>'42','smtp'=>'alice@example.org','twiliosms'=>'+49301234567'], $p->destinations($this->user,$probe));
+		$p->save('demo', []);
+		self::assertSame('no_destination', $recipients->reason('demo', $this->user));
+		self::assertSame([], $p->destinations($this->user,$probe));
+		$this->template = new MessageTemplate('demo','demo','Demo',enabled:false);
+		self::assertSame('no_destination', $recipients->reason('demo', $this->user));
+		$this->expectException(RuntimeException::class);
+		$p->destinations($this->user,$probe);
+	}
+
 	public function testInheritedChoicesAreIndependentOfTechnicalDefaultAndOtherTemplates(): void {
 		$this->template = new MessageTemplate('demo','demo','Demo');
 		$p = $this->preferences;

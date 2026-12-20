@@ -250,9 +250,11 @@ def test_admin_grid_transfers():
 	host = render('tab')
 	view = ''
 	posts, errors = [], []
-	rows = [dict(id=str(n), type_name='demo', subject='Entry '+str(n),
-		template_id='demo', language='de', enabled=1, fallback=0, status='sent',
-		created_at='2026-12-19', transport_name='smtp', attempts=1) for n in range(2)]
+	audience_html, test_user_html = render('de', 'audience'), render('de', 'single_user')
+	rows = [dict(id=str(n), name='transport'+str(n), type_name='notice'+str(n), label='Label '+str(n), subject='Entry '+str(n),
+		template_id='demo', language='de', enabled=n, is_enabled=n, is_default=1-n, fallback=0, status='sent',
+		created_at='2026-12-19', transport_name='smtp', attempts=1, audience=['Gruppe: development'], last=1766000000, policy='dailywindowjobpolicy',
+		policy_label='Tägliches Zeitfenster', policy_data_text='Anfang: 10:00; Ende: 12:00') for n in range(2)]
 
 	def respond(route):
 		url = urlparse(route.request.url)
@@ -262,12 +264,31 @@ def test_admin_grid_transfers():
 			return route.fulfill(content_type='text/html; charset=utf-8', body=view)
 		if url.path == '/tabs/other':
 			return route.fulfill(content_type='text/html; charset=utf-8', body='other')
+		if url.path == '/audience.json':
+			payload = parse_qs(route.request.post_data or '')
+			assert payload['scope'] == ['mailingaudienceusersearchscope'] and payload['csrf'] == ['demo']
+			return route.fulfill(json={'items':[{'value':'42','label':'Alice (alice) [ID 42]'}],'hasMore':False})
 		if url.path == '/messages.json':
-			payload = route.request.post_data_json
-			if payload['mode'] == 'export':
+			payload = route.request.post_data_json if route.request.method == 'POST' else {}
+			if mode == 'mailings' and payload.get('mode') in ('detail','select_user','save','preview','test'):
+				posts.append(payload)
+				action = payload['mode']
+				if action == 'detail':
+					return route.fulfill(json={'ok':True,'editor':audience_html,
+						'settings':{'enabled':False,'policy':{'policy':'dailyaftertimejobpolicy','data':{'time':'08:00'}},'configuration':{}},
+						'schema':{'type':'object','properties':{}},
+						'policies':{'dailyaftertimejobpolicy':{'id':'dailyaftertimejobpolicy','label':'Daily','schema':{
+							'type':'object','properties':{'time':{'type':'string','description':'Format HH:MM.'}}}}}})
+				if action == 'select_user':
+					return route.fulfill(json={'ok':True,'editor':test_user_html})
+				if action == 'preview':
+					return route.fulfill(json={'ok':True,'subject':'Preview subject','body':'Preview body','attachments':[],'reason':'eligible'})
+				return route.fulfill(json={'ok':True})
+			if payload.get('mode') == 'export':
 				posts.append(payload)
 				return route.fulfill(json={'ok': True, 'content': json.dumps({'rows': [
-					{'id': row['id']} for row in rows if row['id'] in payload['ids']
+					{field: row.get(field) for field in payload['fields']} for row in rows
+					if row['name' if mode == 'transport' else 'id'] in payload['ids']
 				]})})
 			return route.fulfill(json={'ok': True, 'total': len(rows), 'data': rows})
 		path = (root / url.path.lstrip('/')).resolve()
@@ -283,12 +304,19 @@ def test_admin_grid_transfers():
 		page.on('pageerror', lambda error: errors.append(str(error)))
 		page.route('https://fixture.invalid/**', respond)
 		page.goto('https://fixture.invalid/')
-		for mode, filename in [('variant', 'variants'), ('queue', 'queue'), ('delivery', 'deliveries')]:
-			view = render('de', mode)
-			for _ in range(2):
+		for mode, filename, icon in [
+			('template','templates','file-earmark-text'), ('variant','variants','boxes'),
+			('queue','queue','clock'), ('delivery','deliveries','clipboard'),
+			('transport','transports','diagram-3'), ('mailings','mailings','calendar3')
+		]:
+			for iteration in range(10):
+				view = render('de', mode)
 				page.locator('a[data-base3-tab-target=messaging]').first.click()
-				page.get_by_text('Entry 0', exact=True).wait_for()
-				grid = page.locator('#messagehub-' + mode + '-grid')
+				grid = page.locator('section[id^=mailings_] [data-grid]' if mode == 'mailings'
+					else '#messagehub-' + mode + '-grid')
+				identity = grid.locator('tbody .mg-cell-label:not(.mg-pill) > svg.mg-icon')
+				expect(identity).to_have_count(2)
+				assert identity.evaluate_all("(nodes, name) => Promise.all(nodes.map(async node => { const mg = await import('/plugin/ClientStack/assets/modulargrid/index.js'); return node.outerHTML === mg.createIcon(name).outerHTML && node.getAttribute('aria-hidden') === 'true'; })).then(results => results.every(Boolean))", icon)
 				header = grid.locator('thead input[type=checkbox]').first
 				assert not header.is_checked()
 				header.check()
@@ -296,20 +324,72 @@ def test_admin_grid_transfers():
 					and response.request.post_data_json.get('mode') == 'export'):
 					grid.get_by_text('Auswahl kopieren', exact=True).click()
 				page.wait_for_function("async () => { try { return JSON.parse(await navigator.clipboard.readText()).length === 2; } catch { return false; } }")
-				assert posts[-1]['ids'] == ['0', '1']
+				ids = ['transport0', 'transport1'] if mode == 'transport' else ['0', '1']
+				assert posts[-1]['ids'] == ids
 				grid.locator('thead .mg-row-actions-trigger').first.click()
-				grid.locator('.mg-row-actions-header-section').get_by_label('ID', exact=True).check()
+				expect(page.locator('.mg-row-actions-header-section')).to_be_visible()
+				column = 'Schema' if mode == 'transport' else 'ID'
+				if mode != 'mailings':
+					checkbox = page.locator('.mg-row-actions-header-section').get_by_label(column, exact=True)
+					if not checkbox.is_checked(): checkbox.check()
 				grid.locator('thead .mg-row-actions-trigger').first.click()
-				expect(grid.locator('thead').get_by_text('ID', exact=True)).to_be_visible()
+				if mode != 'mailings':
+					expect(grid.locator('thead').get_by_text(column, exact=True)).to_be_visible()
 				grid.locator('.mg-export-button').click()
 				with page.expect_download() as downloaded:
 					grid.locator('.mg-export-run-button').click()
 				assert downloaded.value.suggested_filename == filename + '.json'
 				grid.get_by_text('Auswahl aufheben', exact=True).click()
 				assert not header.is_checked()
+				if mode == 'mailings':
+					expect(grid.locator('tbody .mg-pill').get_by_text('Gruppe: development', exact=True)).to_have_count(2)
+					expect(grid.locator('thead').get_by_text('Letzter abgeschlossener Lauf', exact=True)).to_be_visible()
+					expect(grid.locator('tbody').get_by_text('Anfang: 10:00; Ende: 12:00', exact=True)).to_have_count(2)
+					expect(grid.locator('tbody .mg-pill').get_by_text('Aktiviert', exact=True)).to_have_count(1)
+					expect(grid.locator('tbody .mg-pill').get_by_text('Deaktiviert', exact=True)).to_have_count(1)
+					if iteration == 0:
+						grid.locator('tbody .mg-row-actions-trigger').first.click()
+						page.get_by_text('Bearbeiten', exact=True).click()
+						dialog = page.locator('.messagehub-mailing-dialog')
+						expect(dialog).to_be_visible()
+						expect(dialog.get_by_text('Format HH:MM.', exact=True)).to_be_visible()
+						expect(dialog.locator('fieldset')).to_have_count(0)
+						row = dialog.locator('[data-audience-list] > [data-audience-row]').first
+						expect(row.locator('[data-audience-group-wrap]')).to_be_visible()
+						expect(row.locator('[data-audience-number-wrap]')).to_be_hidden()
+						row.locator('[data-audience-kind]').select_option('role')
+						expect(row.locator('[data-audience-role-wrap]')).to_be_visible()
+						expect(row.locator('[data-audience-group-wrap]')).to_be_hidden()
+						row.locator('[data-audience-kind]').select_option('user')
+						user_input = row.locator('.mselect-input')
+						user_input.fill('alice')
+						row.locator('.mselect-option').first.click()
+						expect(row.locator('[data-audience-number]')).to_have_value('42')
+						dialog.get_by_text('Speichern', exact=True).click()
+						expect(dialog).to_be_hidden()
+						assert posts[-1]['mode'] == 'save' and posts[-1]['rows'][0]['value'] == '42'
+						grid.locator('tbody .mg-row-actions-trigger').first.click()
+						page.get_by_text('Vorschau', exact=True).click()
+						expect(dialog.locator('.base3-audience-kind')).to_be_hidden()
+						expect(dialog.locator('[data-audience-add]')).to_be_hidden()
+						dialog.locator('.mselect-input').fill('alice')
+						dialog.locator('.mselect-option').first.click()
+						dialog.get_by_text('Vorschau', exact=True).click()
+						expect(dialog.get_by_text('Preview subject', exact=True)).to_be_visible()
+						assert posts[-1]['mode'] == 'preview' and posts[-1]['user'] == '42'
+						dialog.get_by_text('Test senden', exact=True).click()
+						expect(dialog).to_be_hidden()
+						assert posts[-1]['mode'] == 'test' and posts[-1]['user'] == '42'
+					for trigger in grid.locator('tbody .mg-row-actions-trigger').all():
+						trigger.click()
+						buttons = page.locator('.mg-row-action-button:visible')
+						assert buttons.count() == 6
+						expect(buttons.locator('svg.mg-icon[aria-hidden=true]')).to_have_count(6)
+						trigger.click()
 				grid.locator('tbody .mg-row-actions-trigger').first.click()
-				grid.get_by_text('In Zwischenablage kopieren', exact=True).click()
-				page.wait_for_function("async () => { try { return JSON.parse(await navigator.clipboard.readText()).id === '0'; } catch { return false; } }")
+				page.get_by_text('In Zwischenablage kopieren', exact=True).click()
+				page.wait_for_function("async ([key,value]) => { try { return JSON.parse(await navigator.clipboard.readText())[key] === value; } catch { return false; } }",
+					arg=['name' if mode == 'transport' else 'id', ids[0]])
 				page.locator('a[data-base3-tab-target=other]').first.click()
 				expect(grid).to_have_count(0)
 		assert not errors, errors

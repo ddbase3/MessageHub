@@ -3,7 +3,7 @@
  * Selection remains owned by ModularGrid; the endpoint resolves stable IDs.
  */
 export function createMessageGridTransfer({ mg, endpoint, getState, signal, status, filename,
-	formats, exportKeys, fieldNames, labels, strings, csrf = '' }) {
+	formats, exportKeys, fieldNames, labels, strings, csrf = '', rowIdKey = 'id' }) {
 	async function transfer({exporter, scope, fields, selectedRowIds}, copy = false, single = false) {
 		try {
 			const {query, filters} = getState();
@@ -40,12 +40,12 @@ export function createMessageGridTransfer({ mg, endpoint, getState, signal, stat
 		plugins: formats.length ? [mg.SelectionPlugin, mg.BulkActionsPlugin, mg.ExportPlugin] : [],
 		rowActions: formats.includes('json') ? [{
 			key: 'copy-clipboard', group: 'export', icon: 'copy', label: labels.copy_record,
-			onClick: ({row}) => copyRecords([row.id], true)
+			onClick: ({row}) => copyRecords([row[rowIdKey]], true)
 		}] : [],
 		pluginOptions: {
-			selection: {rowIdKey:'id', showSummary:false, selectPageLabel:labels.select_loaded,
-				rowLabel:row => strings.selected + ': ' + row.id},
-			bulkActions: {zone:'toolbar', order:30, rowIdKey:'id', items:[
+			selection: {rowIdKey, showSummary:false, selectPageLabel:labels.select_loaded,
+				rowLabel:row => strings.selected + ': ' + row[rowIdKey]},
+			bulkActions: {zone:'toolbar', order:30, rowIdKey, items:[
 				{key:'copy-selected-clipboard', label:labels.copy_selection, successLabel:labels.copied,
 					icon:'copy', visible:formats.includes('json'), requiresLoadedRows:false, onClick:ctx => copyRecords(ctx.selectedRowIds)},
 				{key:'clear-selection', label:labels.clear_selection, icon:'x-circle-fill', command:'clearSelection'}

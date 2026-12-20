@@ -26,7 +26,9 @@ final class NotificationPreferences {
 		private readonly IAuthorizationService $authorization,
 		private readonly ISettingsStore $settings,
 		private readonly IMessageTemplateRepository $templates,
-		private readonly IMessageTransportRegistry $transports
+		private readonly IMessageTransportRegistry $transports,
+		private readonly ?MailingConfiguration $mailings = null,
+		private readonly ?\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog $audiences = null
 	) {}
 
 	public function current(string $feature): User {
@@ -221,6 +223,9 @@ final class NotificationPreferences {
 				'address' => $entry['address']
 			];
 		}
+		foreach ($this->mailings?->referencesForUser($id) ?? [] as $mailing) {
+			$records['mailing:' . $mailing] = ['kind'=>'mailing_assignment','mailing_id'=>$mailing];
+		}
 		ksort($records, SORT_STRING);
 		return $records;
 	}
@@ -241,11 +246,15 @@ final class NotificationPreferences {
 		$this->settings->remove(self::GROUP, $key);
 		foreach ($updates as $name => $settings) $this->settings->set('messaging_transports', $name, $settings);
 		$this->settings->save();
+		$this->mailings?->eraseUserReferences($id);
 	}
 
 	public function destinations(User $user, Message $message, bool $requireAvailable = true): array {
 		$template = $this->templates->getByType($message->getTypeName());
-		if (!$template || !$template->isEnabled()) throw new RuntimeException('Unavailable template.');
+		if (!$template || !$template->isEnabled()) {
+			if (!$requireAvailable) return [];
+			throw new RuntimeException('Unavailable template.');
+		}
 		$options = $this->options($user, $template);
 		$targets = array_intersect_key($options['targets'], array_flip($options['selected']));
 		if ($requireAvailable && !$targets && !($options['custom'] && $options['selected'] === [])) {
@@ -256,10 +265,20 @@ final class NotificationPreferences {
 
 	public function stillAllowed(Message $message, string $transport): bool {
 		$metadata = $message->getMetadata();
-		if (!isset($metadata['notification_user'])) return $transport !== 'inapp';
+		if (!isset($metadata['notification_user'])) return !isset($metadata['mailing']) && $transport !== 'inapp';
 		$identity = $metadata['notification_user'];
 		if (!is_array($identity) || !is_string($identity['id'] ?? null) || !is_string($identity['owner'] ?? null)) return false;
 		$user = $this->recipient($identity['id']);
+		if (isset($metadata['mailing'])) {
+			$marker = $metadata['mailing'];
+			if (!is_array($marker) || !is_string($marker['id'] ?? null) || $marker['id'] !== $message->getTypeName()
+				|| !in_array($marker['mode'] ?? null, ['regular', 'test'], true) || !$this->mailings || !$this->audiences) return false;
+			try {
+				$definition = $this->mailings->definition($marker['id']);
+				$settings = $this->mailings->effective($definition);
+			} catch (\InvalidArgumentException) { return false; }
+			if ($marker['mode'] === 'regular' && !$this->audiences->matchesAudience($user, $settings['audience'])) return false;
+		}
 		$recipients = $message->getRecipients();
 		return hash_equals($this->owner($user), $identity['owner']) && count($recipients) === 1
 			&& ($this->destinations($user, $message, false)[$transport] ?? null) === $recipients[0]->getAddress();

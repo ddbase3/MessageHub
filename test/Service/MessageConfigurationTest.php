@@ -57,6 +57,32 @@ final class MessageConfigurationTest extends TestCase {
 		return new MessageConfiguration($classes, $store, new FixedSettingsDefinitionAvailability($overrides));
 	}
 
+	public function testClearingInheritedTransportListsPersistsExplicitEmptyOverrides(): void {
+		$definition = new class extends AbstractMessageTypeDefinition {
+			public static function getName(): string { return 'noticefixture'; }
+			public static function getId(): string { return 'notice'; }
+			public function getLabel(): string { return 'Notice'; }
+			public function getDescription(): string { return 'Demo'; }
+			public function getSchema(): array { return []; }
+			public function getPlaceholders(): array { return []; }
+			public function getDefaultVariants(): array { return []; }
+			public function getDefaultSettings(): array { return ['enabled'=>true,'default_transport'=>'smtp','allowed_transports'=>['smtp'],'default_transports'=>['smtp']]; }
+		};
+		$this->configuration(); // prepare the existing in-memory settings fixture
+		$map = $this->createStub(IClassMap::class);
+		$map->method('getInstancesByInterface')->willReturn([$definition]);
+		$repo = new SettingsMessageTemplateRepository(new MessageConfiguration($map,$this->store,new FixedSettingsDefinitionAvailability()));
+		self::assertSame(['smtp'],$repo->getById('notice')->getAllowedTransports());
+		$repo->save(new MessageTemplate('notice','notice','Notice','Demo'));
+		self::assertSame([], $repo->getById('notice')->getAllowedTransports());
+		self::assertSame([], $repo->getById('notice')->getDefaultTransports());
+		self::assertSame('', $repo->getById('notice')->getDefaultTransport());
+		self::assertSame([], $this->records['messaging_templates']['notice']['fields']['allowed_transports']);
+		$repo->save(new MessageTemplate('notice','notice','Notice','Demo',allowedTransports:['inapp','smtp'],defaultTransports:['inapp']));
+		self::assertSame(['inapp','smtp'],$repo->page([])['rows'][0]['allowed_transports']);
+		self::assertSame(['inapp'],$repo->page([])['rows'][0]['default_transports']);
+	}
+
 	public function testReadOnlyDefaultsFallbackAndRealRepositories(): void {
 		$config = $this->configuration();
 		$renderer = new MessageRenderer(new SettingsMessageTemplateRepository($config), new SettingsMessageVariantRepository($config));

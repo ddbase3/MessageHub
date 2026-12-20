@@ -30,6 +30,6 @@ final class MessagetransportadminSettingsTab extends AbstractFeatureSettingsTab 
 	}
 
 	public function getOrder(): int {
-		return 70;
+		return 40;
 	}
 }

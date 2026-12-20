@@ -67,9 +67,13 @@ trait AdminDisplayTrait {
 	}
 
 
+	/** Stable native record key used by list ordering and selected export. */
+	private function recordIdKey(): string { return 'id'; }
+
 	private function listPageFromRows(array $rows, array $request): array {
 		if (isset($request['ids'])) {
-			$rows = array_filter($rows, static fn($row) => in_array($row['id'], $request['ids'], true));
+			$idKey = $this->recordIdKey();
+			$rows = array_filter($rows, static fn($row) => in_array($row[$idKey], $request['ids'], true));
 		}
 		$rows = $this->filterListRows($rows, $request);
 		$this->sortListRows($rows, $request);
@@ -228,7 +232,7 @@ trait AdminDisplayTrait {
 				$result = $this->compareListValues($aValue, $bValue);
 
 				if($result === 0) {
-					$result = $this->compareListValues($this->readSortListValue($a, 'id'), $this->readSortListValue($b, 'id'));
+					$result = $this->compareListValues($this->readSortListValue($a, $this->recordIdKey()), $this->readSortListValue($b, $this->recordIdKey()));
 				}
 
 				return $direction === 'desc' ? -$result : $result;

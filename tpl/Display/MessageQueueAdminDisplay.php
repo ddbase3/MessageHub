@@ -161,7 +161,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 				{ key: 'created_at', label: tr('created', 'Created'), width: 170 },
 				{ key: 'status', label: tr('status', 'Status'), width: 120, render: statusPill },
 				{ key: 'type_name', label: tr('type', 'Type'), width: 220 },
-				{ key: 'subject', label: tr('subject', 'Subject'), width: 360 },
+				{ key: 'subject', label: tr('subject', 'Subject'), width: 360, render: value => modularGridModule.createCellLabel(value, { icon: 'clock' }) },
 				{ key: 'transport_name', label: tr('transport', 'Transport'), width: 140 },
 				{ key: 'attempts', label: tr('attempts', 'Attempts'), width: 100 },
 				{ key: 'last_error', label: tr('last_error', 'Last error'), width: 360 },

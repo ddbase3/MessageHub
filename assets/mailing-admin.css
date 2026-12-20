@@ -1,0 +1,67 @@
+.messagehub-mailing-form {
+	display:grid;
+	gap:20px;
+	min-width:0;
+}
+.messagehub-mailing-form h4 {
+	font-size:1em;
+	font-weight:600;
+	margin:0;
+}
+.messagehub-mailing-section {
+	display:grid;
+	gap:12px;
+	min-width:0;
+}
+.messagehub-mailing-check {
+	display:flex;
+	align-items:center;
+	gap:8px;
+	margin:0;
+	font-weight:500;
+}
+.messagehub-mailing-check input {
+	width:18px;
+	height:18px;
+	margin:0;
+}
+.messagehub-mailing-form p {margin:0;}
+.messagehub-mailing-form .base3-audience-hint {margin-top:7px;}
+.messagehub-mailing-recipient-list {
+	list-style:none;
+	padding:0;
+	margin:0;
+}
+.messagehub-mailing-recipient-list li {
+	display:flex;
+	gap:12px;
+	justify-content:space-between;
+	align-items:center;
+	flex-wrap:wrap;
+	padding:9px 0;
+	border-bottom:1px solid #e5e5e5;
+}
+.messagehub-mailing-recipient-list li:last-child {border:0;}
+.messagehub-mailing-preview {
+	padding:12px;
+	margin:0;
+	background:#f6f7f9;
+	color:#333;
+	border:0;
+	border-radius:5px;
+	white-space:pre-wrap;
+	overflow-wrap:anywhere;
+	font:inherit;
+}
+
+.messagehub-mailing-policy {
+	display:grid;
+	gap:3px;
+	white-space:normal;
+	overflow-wrap:anywhere;
+}
+.messagehub-mailing-policy small {
+	color:#555;
+	font-size:12px;
+	line-height:1.45;
+}

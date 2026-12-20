@@ -97,9 +97,35 @@ final class DatabaseMessageQueueRepository implements IMessageQueueRepository {
 	public function insert(Message $message, string $transportName, int $priority, ?int $notBefore): string {
 		$this->ensureStorage();
 		$id = $this->idGenerator->createId('que');
+		$metadata = $message->getMetadata();
+		$mailing = $metadata['mailing'] ?? null;
+		$owner = $metadata['notification_user']['owner'] ?? null;
+		$idempotent = is_array($mailing) && ($mailing['mode'] ?? null) === 'regular';
+		if ($idempotent) {
+			if (!is_string($owner) || !preg_match('/^[a-f0-9]{64}$/D', $owner) || !is_string($mailing['run'] ?? null)
+				|| !preg_match('/^[a-f0-9]{32}$/D', $mailing['run']) || ($mailing['id'] ?? null) !== $message->getTypeName()) {
+				throw new \InvalidArgumentException('Invalid mailing queue identity.');
+			}
+			if ($transportName === '') throw new \InvalidArgumentException('A regular mailing requires an explicit selected transport.');
+			// A regular delivery is unique for mailing, run, account and transport.
+			// Resolve that identity in the existing queue, retaining already accepted
+			// record IDs and their delivery/inbox references.
+			$existing = $this->database->multiQuery('SELECT id FROM base3_messaging_queue WHERE type_name=' . $this->quote($mailing['id'])
+				. ' AND transport_name=' . $this->quote($transportName)
+				. " AND JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.mailing.mode'))='regular'"
+				. " AND JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.mailing.id'))=" . $this->quote($mailing['id'])
+				. " AND JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.mailing.run'))=" . $this->quote($mailing['run'])
+				. " AND JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.notification_user.owner'))=" . $this->quote($owner)
+				. ' LIMIT 2');
+			if ($this->database->isError() || count($existing) > 1) throw new \RuntimeException('Mailing queue identity lookup failed.');
+			if ($existing) return (string)$existing[0]['id'];
+			$id = 'que_m_' . hash('sha256', json_encode([$mailing['id'], $mailing['run'], $owner, $transportName], JSON_THROW_ON_ERROR));
+		}
 		$now = $this->now();
 		$readyAt = $notBefore !== null ? date('Y-m-d H:i:s', $notBefore) : $now;
-		$this->database->nonQuery('INSERT INTO base3_messaging_queue (id, type_name, transport_name, subject, status, priority, attempts, max_attempts, not_before, message_json, created_at, updated_at) VALUES (' . $this->quote($id) . ', ' . $this->quote($message->getTypeName()) . ', ' . $this->quote($transportName) . ', ' . $this->quote($message->getSubject()) . ', ' . $this->quote('queued') . ', ' . (int)$priority . ', 0, 3, ' . $this->quote($readyAt) . ', ' . $this->quote($this->serializer->encode($message)) . ', ' . $this->quote($now) . ', ' . $this->quote($now) . ')');
+		$this->database->nonQuery('INSERT INTO base3_messaging_queue (id, type_name, transport_name, subject, status, priority, attempts, max_attempts, not_before, message_json, created_at, updated_at) VALUES (' . $this->quote($id) . ', ' . $this->quote($message->getTypeName()) . ', ' . $this->quote($transportName) . ', ' . $this->quote($message->getSubject()) . ', ' . $this->quote('queued') . ', ' . (int)$priority . ', 0, 3, ' . $this->quote($readyAt) . ', ' . $this->quote($this->serializer->encode($message)) . ', ' . $this->quote($now) . ', ' . $this->quote($now) . ')' .
+			($idempotent ? ' ON DUPLICATE KEY UPDATE id=id' : ''));
+		if ($this->database->isError()) throw new \RuntimeException('Queue insert failed.');
 		return $id;
 	}
 

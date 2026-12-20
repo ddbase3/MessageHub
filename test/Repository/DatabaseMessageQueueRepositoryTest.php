@@ -32,6 +32,27 @@ final class DatabaseMessageQueueRepositoryTest extends TestCase {
 		return new DatabaseMessageQueueRepository($db, $ids);
 	}
 
+	public function testRegularMailingIdentityIncludesTransportAndRetainsAcceptedRecord(): void {
+		$db = $this->createStub(IDatabase::class);
+		$db->method('escape')->willReturnArgument(0);
+		$db->method('multiQuery')->willReturnCallback(static function(string $sql): array {
+			self::assertStringContainsString("JSON_EXTRACT(message_json,'$.metadata.mailing.run')", $sql);
+			self::assertStringContainsString("JSON_EXTRACT(message_json,'$.metadata.notification_user.owner')", $sql);
+			return str_contains($sql, "transport_name='sendmail'") ? [['id'=>'accepted-record']] : [];
+		});
+		$repo = $this->repository($db);
+		$message = new Message('alert','Subject','Body', metadata:[
+			'mailing'=>['id'=>'alert','run'=>str_repeat('a',32),'mode'=>'regular'],
+			'notification_user'=>['id'=>'42','owner'=>str_repeat('b',64)]
+		]);
+		$a = $repo->insert($message,'smtp',100,null);
+		$b = $repo->insert($message,'inapp',100,null);
+		self::assertNotSame($a,$b);
+		self::assertSame($a,$repo->insert($message,'smtp',100,null));
+		self::assertSame($b,$repo->insert($message,'inapp',100,null));
+		self::assertSame('accepted-record',$repo->insert($message,'sendmail',100,null));
+	}
+
 	public function testCompetingWorkerHasAlreadyClaimedTheTarget(): void {
 		$db = $this->createStub(IDatabase::class);
 		$db->method('escape')->willReturnArgument(0);

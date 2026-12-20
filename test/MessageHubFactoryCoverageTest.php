@@ -62,7 +62,7 @@ final class MessageHubFactoryCoverageTest extends TestCase {
 			ILogger::class => $this->createStub(ILogger::class)
 		];
 		$container = $this->createMock(IContainer::class);
-		$container->expects(self::exactly(17))->method('set')->willReturnCallback(
+		$container->expects(self::exactly(20))->method('set')->willReturnCallback(
 			static function(string $key, mixed $definition, int $flags) use (&$definitions, $container): IContainer {
 				$definitions[$key] = $definition;
 				if ($key === \Base3\MessagingFoundation\Api\IUnreadMessageCount::class) {
@@ -93,12 +93,15 @@ final class MessageHubFactoryCoverageTest extends TestCase {
 			IMessageDeliveryRepository::class => DatabaseMessageDeliveryRepository::class,
 			IMessageRenderer::class => MessageRenderer::class,
 			IMessageTransportRegistry::class => MessageTransportRegistry::class,
+			\Base3\MessageHub\Service\MailingConfiguration::class => \Base3\MessageHub\Service\MailingConfiguration::class,
 			\Base3\MessageHub\Service\NotificationPreferences::class => \Base3\MessageHub\Service\NotificationPreferences::class,
 			\Base3\MessageHub\Repository\DatabaseMessageInbox::class => \Base3\MessageHub\Repository\DatabaseMessageInbox::class,
 			\Base3\MessagingFoundation\Api\IMessageUserDataService::class => \Base3\MessageHub\Service\MessageUserDataService::class,
 			MessageDeliveryService::class => MessageDeliveryService::class,
 			IMessageQueueService::class => MessageQueueService::class,
-			IMessageService::class => MessageService::class
+			IMessageService::class => MessageService::class,
+			\Base3\MessageHub\Service\MailingRecipients::class => \Base3\MessageHub\Service\MailingRecipients::class,
+			\Base3\MessageHub\Service\MailingService::class => \Base3\MessageHub\Service\MailingService::class
 		];
 		foreach($expected as $key => $class) {
 			self::assertIsCallable($definitions[$key]);
@@ -108,6 +111,6 @@ final class MessageHubFactoryCoverageTest extends TestCase {
 		}
 		$count = \Base3\MessagingFoundation\Api\IUnreadMessageCount::class;
 		self::assertInstanceOf($count, $services[$definitions[$count]]);
-		self::assertCount(17, $definitions);
+		self::assertCount(20, $definitions);
 	}
 }

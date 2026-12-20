@@ -1,0 +1,5 @@
+# Developing a mailing
+
+Use a normal plugin with a base3.json manifest and dependencies on CoreFoundation and MessagingFoundation. Put the definition in its src tree, extend AbstractMailingDefinition, declare its stable ID, translated label and description, language variants, placeholders, policy, configuration schema/defaults and generate method. The provided MessageHubDemo/src/Message/DemoReportMailing.php and DemoReportData.php are a complete executable example together with the existing DemoDocumentDisplay AttachmentSource.
+
+The example uses a deterministic report reference incorporating the execution instant and report settings, so attachment bytes remain stable across delivery retries. No production data is used. For a real domain, pass the recipient and authority to the existing authorized data access service, check the preview actor separately, and do not assume that administration of mailing schedules implies access to all data. Return only data authorized for that context. Use standard message placeholders, HTML escaping, existing attachments, translation files and a root PRIVACY.md. Do not add a queue, worker per definition or policy registry.

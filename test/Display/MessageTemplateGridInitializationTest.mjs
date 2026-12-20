@@ -16,7 +16,7 @@ const values = {
 	modularGridJsUrl: '/grid.js',
 	modularDialogJsUrl: '/dialog.js',
 	transferUrl: '/transfer.js',
-	translations: { error: 'Fehler', add_template: 'Vorlage hinzufügen', templates_loaded: 'Vorlagen geladen.', enabled: 'Aktiviert', disabled: 'Deaktiviert' },
+	translations: { error: 'Fehler', add_template: 'Vorlage hinzufügen', templates_loaded: 'Vorlagen geladen.', enabled: 'Aktiviert', disabled: 'Deaktiviert', allowed_channels:'Freigegebene Kanäle', default_channels:'Standardkanäle', default_transport:'Standard für Direktversand', unrestricted_channels:'Alle verfügbaren persönlichen Kanäle', no_explicit_channels:'Keine expliziten Standardkanäle' },
 	gridStrings: {},
 	dialogStrings: {},
 	transportOptions: [],
@@ -63,9 +63,19 @@ const mg = {
 				assert.equal(toolbar.children[0].textContent, values.translations.add_template);
 				assert.equal(toolbar.children[0].icon, 'plus-lg');
 	
+				const identity = this.options.columns.find(column => column.key === 'type_name');
+				assert.equal(identity.render('notice'), 'file-earmark-text:notice');
 				const state = this.options.columns.find(column => column.key === 'enabled_label');
 				assert.equal(state.render('Enabled', { enabled: 1 }), 'Aktiviert:enabled');
 				assert.equal(state.render('Disabled', { enabled: 0 }), 'Deaktiviert:disabled');
+				const allowed = this.options.columns.find(column => column.key === 'allowed_transports');
+				const defaults = this.options.columns.find(column => column.key === 'default_transports');
+				const direct = this.options.columns.find(column => column.key === 'default_transport');
+				assert.equal(allowed.render(['smtp','inapp']), 'smtp|inapp');
+				assert.equal(defaults.render(['inapp']), 'inapp');
+				assert.equal(allowed.render([]),'Alle verfügbaren persönlichen Kanäle');
+				assert.equal(defaults.render([]),'Keine expliziten Standardkanäle');
+				assert.equal(direct.visible,false);
 				const languages = this.options.columns.find(column => column.key === 'languages');
 				assert.equal(languages.render('de, en'), 'de|en');
 				initialized = true;
@@ -77,8 +87,9 @@ const mg = {
 		destroy() { destroyed = true; }
 	},
 	addControlIcon(button, icon) { button.icon = icon; return button; },
+	createCellLabel(label, {icon}) { return icon + ':' + label; },
 	createStatusPill(label, state) { return label + ':' + state; },
-	createCellPills(items) { return items.join('|'); },
+	createCellPills(items, options={}) { return items.join('|') || options.emptyText; },
 	ColumnVisibilityPlugin: plugin, SearchPlugin: plugin, FiltersPlugin: plugin,
 	HeaderMenuPlugin: plugin, InfoPlugin: plugin, ActionStatusPlugin: plugin,
 	InfiniteScrollPlugin: plugin, RowActionsPlugin: plugin, ResetPlugin: plugin,

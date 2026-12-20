@@ -456,7 +456,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 			signal: lifetime.signal, status, filename: 'templates', formats, exportKeys,
 			fieldNames: { type_name: I18N.message_type_id, enabled: I18N.state,
 				allowed_transports: I18N.allowed_channels, default_transports: I18N.default_channels,
-				languages: I18N.standard_languages, placeholders: I18N.parameters },
+				languages: I18N.standard_languages, placeholders: I18N.parameters, default_transport: I18N.default_transport },
 			labels: I18N, strings: GRID_STRINGS
 		});
 		let editorInitializationError = '';
@@ -503,7 +503,7 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 					{ key: 'type_name', label: tr('message_type_id', 'Message type ID'), type: 'text', placeholder: tr('message_type_id', 'Message type ID'), width: 240 },
 					{ key: 'label', label: tr('label', 'Label'), type: 'text', placeholder: tr('label', 'Label'), width: 220 },
 					{ key: 'languages', label: I18N.standard_languages, type: 'text' },
-					{ key: 'default_transport_exact', label: tr('transport', 'Transport'), type: 'select', options: TRANSPORT_FILTER_OPTIONS },
+					{ key: 'default_transport_exact', label: I18N.default_transport, type: 'select', options: TRANSPORT_FILTER_OPTIONS },
 					{ key: 'enabled', label: tr('state', 'State'), type: 'select', options: [{ value: '', label: tr('all_states', 'All states') }, { value: '1', label: tr('enabled', 'Enabled') }, { value: '0', label: tr('disabled', 'Disabled') }] }
 				] },
 				reset: { zone: 'toolbar', order: 20, label: tr('reset', 'Reset'), sections: ['query', 'filters', 'columns', 'selection'] },
@@ -522,10 +522,14 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 				] }
 			},
 			columns: [
-				{ key: 'type_name', label: tr('message_type_id', 'Message type ID'), width: 280 },
+				{ key: 'type_name', label: tr('message_type_id', 'Message type ID'), width: 280, render: value => modularGridModule.createCellLabel(value, { icon: 'file-earmark-text' }) },
 				{ key: 'label', label: tr('label', 'Label'), width: 260 },
 				{ key: 'description', label: tr('description', 'Description'), width: 420 },
-				{ key: 'default_transport', label: tr('transport', 'Transport'), width: 150 },
+				{ key: 'allowed_transports', label: I18N.allowed_channels, width: 220,
+					render: value => modularGridModule.createCellPills(value, {emptyText:I18N.unrestricted_channels}) },
+				{ key: 'default_transports', label: I18N.default_channels, width: 200,
+					render: value => modularGridModule.createCellPills(value, {emptyText:I18N.no_explicit_channels}) },
+				{ key: 'default_transport', label: I18N.default_transport, width: 150, visible: false },
 				{ key: 'enabled_label', label: tr('state', 'State'), width: 100, render: renderState },
 				{ key: 'languages', label: I18N.standard_languages, width: 145, visible: false,
 					render: value => modularGridModule.createCellPills(value ? value.split(', ') : []) },
@@ -535,6 +539,8 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		});
 		grid.events.on('data:error', () => { if (!lifetime.signal.aborted) status.textContent = I18N.error; });
 		await grid.init();
+		const requestedMailing = window.location ? new URL(window.location.href).searchParams.get('mailing') : null;
+		if (requestedMailing && /^[a-z0-9._-]{1,160}$/.test(requestedMailing)) grid.setSearch(requestedMailing);
 		if (!lifetime.signal.aborted) log(editorInitializationError !== '' ? editorInitializationError : tr('templates_loaded', 'Templates loaded.'));
 	} catch (error) {
 		if (!lifetime.signal.aborted) {

@@ -71,7 +71,7 @@ final class MessageHubDisplayHelpTest extends TestCase {
 			'message_queue_admin_display' => [new MessageQueueAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $request, $view, $assets, $links, $queues, $service, $filterOptions, $auth), 'Message queue administration.'],
 			'message_delivery_log_admin_display' => [new MessageDeliveryLogAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $request, $view, $assets, $links, $deliveries, $filterOptions, $auth), 'Message delivery log.'],
 			'message_template_admin_display' => [new MessageTemplateAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $request, $view, $assets, $links, $templates, $ids, $registry, $auth), 'Message template administration.'],
-			'message_transport_admin_display' => [new MessageTransportAdminDisplay($request, $view, $assets, $links, $registry, $this->createStub(ISettingsStore::class), $auth), 'Message transport administration.'],
+			'message_transport_admin_display' => [new MessageTransportAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $request, $view, $assets, $links, $registry, $this->createStub(ISettingsStore::class), $auth), 'Message transport administration.'],
 			'message_variant_admin_display' => [new MessageVariantAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->variantConfiguration(), $request, $view, $assets, $links,
 				$this->createStub(IMessageVariantRepository::class), $templates, $ids,
 				$this->createStub(IRichTextEditorDisplay::class), $language, $auth), 'Message variant administration.']

@@ -63,7 +63,7 @@ final class MessagingSettingsTabTest extends TestCase {
 	public function testAllSupportedTranslationsAreOwnedByMessageHub(): void {
 		$root = dirname(__DIR__, 2);
 		$classes = [
-			'messagingsettingstab', 'messengersettingstab', 'mynotificationssettingstab',
+			'messagingsettingstab', 'messengersettingstab', 'mynotificationssettingstab', 'messagemailingadminsettingstab',
 			'messagetemplateadminsettingstab', 'messagevariantadminsettingstab',
 			'messagequeueadminsettingstab',
 			'messagedeliverylogadminsettingstab', 'messagetransportadminsettingstab'
@@ -76,11 +76,27 @@ final class MessagingSettingsTabTest extends TestCase {
 			self::assertIsArray($translations, $language);
 			self::assertArrayNotHasKey('messagehubdashboardsettingstab', $translations);
 			self::assertArrayNotHasKey('messagetypeadminsettingstab', $translations);
-			$displayTranslations = parse_ini_file($root . '/lang/Display/' . $language . '.ini', true, INI_SCANNER_RAW);
+			$displayFile = $root . '/lang/Display/' . $language . '.ini';
+			// Match MvcView::loadBricks(), including the normal PHP INI scanner.
+			$displayTranslations = parse_ini_file($displayFile, true);
 			self::assertIsArray($displayTranslations, $language);
+			self::assertDoesNotMatchRegularExpression(
+				'/^\h*(?:yes|no|ja|nein|true|false|on|off|none|null)\h*=/mi',
+				file_get_contents($displayFile), $language
+			);
+			foreach (['messagehub_common', 'messengerdisplay', 'mynotificationsdisplay', 'messagemailingadmindisplay'] as $section) {
+				self::assertIsArray($displayTranslations[$section] ?? null, $language . '/' . $section);
+			}
+			$mailingLabels = array_merge($displayTranslations['messagehub_common'], $displayTranslations['messagemailingadmindisplay']);
+			self::assertArrayNotHasKey('templates', $displayTranslations['messagemailingadmindisplay']);
+			self::assertArrayNotHasKey('variants', $displayTranslations['messagemailingadmindisplay']);
+			foreach (['enabled', 'disabled', 'none_label', 'last', 'no_destination', 'policy_data_text'] as $key) {
+				self::assertIsString($mailingLabels[$key] ?? null, $language . '/' . $key);
+				self::assertNotSame('', $mailingLabels[$key], $language . '/' . $key);
+			}
 			self::assertArrayNotHasKey('messagehub_dashboard_display', $displayTranslations);
 			self::assertArrayNotHasKey('message_type_admin_display', $displayTranslations);
-			foreach (['parameters', 'standard_languages', 'allowed_channels', 'default_channels'] as $key) {
+			foreach (['parameters', 'standard_languages', 'allowed_channels', 'default_channels', 'unrestricted_channels', 'no_explicit_channels'] as $key) {
 				self::assertNotEmpty($displayTranslations['message_template_admin_display'][$key] ?? '', $language . '/' . $key);
 			}
 			$adminTranslations = parse_ini_file($root . '/lang/Administration/' . $language . '.ini', false, INI_SCANNER_RAW);

@@ -37,11 +37,12 @@ final class MessageHubFeatureSettingsTabsTest extends TestCase {
 	private const TABS = [
 		[MessengerSettingsTab::class, 'messengerdisplay', 10],
 		[MynotificationsSettingsTab::class, 'mynotificationsdisplay', 15],
+		[\Base3\MessageHub\SettingsTab\MessagemailingadminSettingsTab::class, 'messagemailingadmindisplay', 17],
 		[MessagetemplateadminSettingsTab::class, 'messagetemplateadmindisplay', 20],
 		[MessagevariantadminSettingsTab::class, 'messagevariantadmindisplay', 30],
+		[MessagetransportadminSettingsTab::class, 'messagetransportadmindisplay', 40],
 		[MessagequeueadminSettingsTab::class, 'messagequeueadmindisplay', 50],
-		[MessagedeliverylogadminSettingsTab::class, 'messagedeliverylogadmindisplay', 60],
-		[MessagetransportadminSettingsTab::class, 'messagetransportadmindisplay', 70]
+		[MessagedeliverylogadminSettingsTab::class, 'messagedeliverylogadmindisplay', 60]
 	];
 
 	private function authorization(AuthorizationDecision $decision): IAuthorizationService {

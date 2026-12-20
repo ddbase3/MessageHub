@@ -21,6 +21,7 @@ use Base3\CoreFoundation\Usermanager\Permission;
 use Base3\CoreFoundation\Authorization\Dto\AuthorizationRequest;
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
 use Base3\CoreFoundation\Api\IAssetResolver;
+use Base3\CoreFoundation\Api\IClassMap;
 use Base3\CoreFoundation\Api\IDisplay;
 use Base3\CoreFoundation\Api\IMvcView;
 use Base3\CoreFoundation\Api\IRequest;
@@ -31,9 +32,15 @@ use Throwable;
 
 final class MessageTransportAdminDisplay implements IDisplay {
 
-	use AdminDisplayTrait;
+	use MessageGridTrait;
+
+	// Inventory fields only. Settings, schema and summaries may contain credentials.
+	private const EXPORT_FIELDS = ['name', 'label', 'is_enabled', 'is_default'];
+
+	private function recordIdKey(): string { return 'name'; }
 
 	public function __construct(
+		private readonly IClassMap $classMap,
 		private readonly IRequest $request,
 		private readonly IMvcView $view,
 		private readonly IAssetResolver $assetResolver,
@@ -78,6 +85,7 @@ final class MessageTransportAdminDisplay implements IDisplay {
 		$schemaTranslations = $this->view->getBricks('message_transport_schema');
 		$schemaTranslations = is_array($schemaTranslations) ? $schemaTranslations : [];
 		$this->view->setTemplate('Display/MessageTransportAdminDisplay.php');
+		$this->configureExport();
 		$this->view->assign('translations', $translations);
 		$this->view->assign('grid_strings', $gridStrings);
 		$this->view->assign('dialog_strings', $dialogStrings);
@@ -91,6 +99,19 @@ final class MessageTransportAdminDisplay implements IDisplay {
 		try {
 			$payload = $this->request->getJsonBody();
 			if(!is_array($payload)) { $payload = []; }
+
+			if (($payload['mode'] ?? '') === 'export') {
+				if (!headers_sent()) {
+					header('Cache-Control: private, no-store');
+					header('X-Content-Type-Options: nosniff');
+				}
+				try {
+					return $this->json($this->exportRecords($payload), $final);
+				} catch (Throwable) {
+					http_response_code(400);
+					return $this->json(['ok' => false], $final);
+				}
+			}
 
 			if(($payload['mode'] ?? '') === 'save-transport') {
 				$name = trim((string)($payload['name'] ?? ''));
@@ -156,12 +177,15 @@ final class MessageTransportAdminDisplay implements IDisplay {
 			}
 
 			$request = $this->normalizeListRequest($payload);
-			$page = $this->listPageFromRows($this->loadRows(), $request);
-
-			return $this->json($this->pageResponse($page, $request), $final);
+			return $this->json($this->listPage($request), $final);
 		} catch(Throwable $exception) {
 			return $this->json(['ok' => false, 'error' => $exception->getMessage()], $final);
 		}
+	}
+
+	/** List and export share the same authorized registry, filter, sort and page semantics. */
+	private function listPage(array $request): array {
+		return $this->pageResponse($this->listPageFromRows($this->loadRows(), $request), $request);
 	}
 
 	private function hasTransport(string $name): bool {

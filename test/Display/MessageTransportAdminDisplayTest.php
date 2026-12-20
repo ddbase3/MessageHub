@@ -18,6 +18,7 @@
 namespace Base3\MessageHub\Test\Display;
 
 use Base3\CoreFoundation\Api\IAssetResolver;
+use Base3\CoreFoundation\Api\IClassMap;
 use Base3\CoreFoundation\Api\IMvcView;
 use Base3\CoreFoundation\Api\IRequest;
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
@@ -26,22 +27,29 @@ use Base3\CoreFoundation\LinkTarget\Api\ILinkTargetService;
 use Base3\CoreFoundation\Settings\Api\ISettingsStore;
 use Base3\MessageHub\Display\MessageTransportAdminDisplay;
 use Base3\MessageHub\Transport\NullMessageTransport;
+use Base3\MessageHub\Transport\LogMessageTransport;
+use Base3\CoreFoundation\Logger\Api\ILogger;
+use Base3\Vizion\Export\JsonReportExporter;
+use Base3\Vizion\Export\CsvReportExporter;
 use Base3\MessagingFoundation\Api\IMessageTransportRegistry;
 use PHPUnit\Framework\TestCase;
 
 final class MessageTransportAdminDisplayTest extends TestCase {
 
-	private function display(array $payload, ISettingsStore $settings, bool $allowed = true): MessageTransportAdminDisplay {
+	private function display(array $payload, ISettingsStore $settings, bool $allowed = true, ?IClassMap $map = null,
+		?IMessageTransportRegistry $registry = null): MessageTransportAdminDisplay {
 		$request = $this->createStub(IRequest::class);
 		$request->method('getJsonBody')->willReturn($payload);
-		$registry = $this->createStub(IMessageTransportRegistry::class);
-		$registry->method('getTransport')->willReturnCallback(static fn(string $name): ?\Base3\MessagingFoundation\Api\IMessageTransport => $name === 'null' ? new NullMessageTransport() : null);
-		$registry->method('getTransports')->willReturn(['null' => new NullMessageTransport()]);
-		$registry->method('getDefaultTransportName')->willReturn('null');
+		if ($registry === null) {
+			$registry = $this->createStub(IMessageTransportRegistry::class);
+			$registry->method('getTransport')->willReturnCallback(static fn(string $name): ?\Base3\MessagingFoundation\Api\IMessageTransport => $name === 'null' ? new NullMessageTransport() : null);
+			$registry->method('getTransports')->willReturn(['null' => new NullMessageTransport()]);
+			$registry->method('getDefaultTransportName')->willReturn('null');
+		}
 		$auth = $this->createStub(IAuthorizationService::class);
 		$auth->method('getDefaultAuthority')->willReturn('base3');
 		$auth->method('decide')->willReturn($allowed ? AuthorizationDecision::allow() : AuthorizationDecision::deny());
-		return new MessageTransportAdminDisplay($request, $this->createStub(IMvcView::class), $this->createStub(IAssetResolver::class),
+		return new MessageTransportAdminDisplay($map ?? $this->createStub(IClassMap::class), $request, $this->createStub(IMvcView::class), $this->createStub(IAssetResolver::class),
 			$this->createStub(ILinkTargetService::class), $registry, $settings, $auth);
 	}
 
@@ -147,4 +155,60 @@ final class MessageTransportAdminDisplayTest extends TestCase {
 		self::assertIsArray(json_decode($result['data'][0]['schema_json'], true));
 	}
 
+
+	public function testTransportInventoryExportUsesNativeNamesAndNeverTransfersSettings(): void {
+		$map = $this->createStub(IClassMap::class);
+		$exporters = ['jsonreportexporter' => new JsonReportExporter(), 'csvreportexporter' => new CsvReportExporter()];
+		$map->method('getInstanceByInterfaceName')->willReturnCallback(static fn($interface, $name) => $exporters[$name] ?? null);
+		$registry = $this->createStub(IMessageTransportRegistry::class);
+		$registry->method('getTransports')->willReturn([
+			'null' => new NullMessageTransport(), 'log' => new LogMessageTransport($this->createStub(ILogger::class))
+		]);
+		$registry->method('getTransportSettings')->willReturnCallback(static fn(string $name): array => [
+			'enabled' => $name === 'log', 'reason' => 'PRIVATE-SUMMARY', 'password' => 'PRIVATE-SECRET'
+		]);
+		$registry->method('getDefaultTransportName')->willReturn('null');
+		$settings = $this->createMock(ISettingsStore::class);
+		$settings->expects(self::never())->method('save');
+		$settings->expects(self::never())->method('set');
+		$settings->expects(self::never())->method('remove');
+		$payload = ['mode'=>'export','format'=>'json','scope'=>'selected','fields'=>['name','label','is_enabled','is_default'],
+			'ids'=>['null','log'],'filters'=>['is_enabled'=>'1'],'search'=>'not present'];
+		try {
+			http_response_code(200);
+			$result = json_decode($this->display($payload, $settings, true, $map, $registry)->getOutput('json'), true, 512, JSON_THROW_ON_ERROR);
+			self::assertTrue($result['ok']);
+			self::assertStringNotContainsString('PRIVATE-', $result['content']);
+			$rows = array_column(json_decode($result['content'], true, 512, JSON_THROW_ON_ERROR)['rows'], null, 'name');
+			self::assertSame(['name'=>'null','label'=>'Null (discard)','is_enabled'=>0,'is_default'=>1], $rows['null']);
+			self::assertSame(1, $rows['log']['is_enabled']);
+			self::assertSame(0, $rows['log']['is_default']);
+			$filtered = array_replace($payload, ['scope'=>'filtered','search'=>'','filters'=>['is_enabled'=>'0']]);
+			$list = json_decode($this->display(array_replace($filtered, ['mode'=>'page']), $settings, true, $map, $registry)->getOutput('json'), true);
+			$data = json_decode($this->display($filtered, $settings, true, $map, $registry)->getOutput('json'), true);
+			self::assertSame(array_column($list['data'], 'name'), array_column(json_decode($data['content'], true)['rows'], 'name'));
+			self::assertSame(['null'], array_column($list['data'], 'name'));
+			$csv = json_decode($this->display(array_replace($payload, ['format'=>'csv','scope'=>'all','fields'=>['name']]),
+				$settings, true, $map, $registry)->getOutput('json'), true);
+			self::assertSame("name
+null
+log
+", $csv['content']);
+			foreach ([
+				['fields'=>['settings_json']], ['fields'=>['settings_summary']], ['fields'=>['schema_json']],
+				['ids'=>['unknown']], ['ids'=>[]], ['ids'=>['null','null']], ['format'=>'pdf'],
+				['fields'=>[]], ['scope'=>'invalid']
+			] as $invalid) {
+				http_response_code(200);
+				self::assertSame(['ok'=>false], json_decode($this->display(array_replace($payload, $invalid), $settings,
+					true, $map, $registry)->getOutput('json'), true));
+				self::assertSame(400, http_response_code());
+			}
+			http_response_code(200);
+			self::assertSame('', $this->display($payload, $settings, false, $map, $registry)->getOutput('json'));
+			self::assertSame(403, http_response_code());
+		} finally {
+			http_response_code(200);
+		}
+	}
 }

@@ -143,17 +143,16 @@ final class MessageConfiguration {
 		if (array_diff($defaults, $allowed)) {
 			throw new LogicException('Default channel is not allowed.');
 		}
-		if ($allowed !== []) {
-			$fields['allowed_transports'] = array_values(array_unique($allowed));
-			$fields['default_transports'] = array_values(array_unique($defaults));
-		}
+		$fields['allowed_transports'] = array_values(array_unique($allowed));
+		$fields['default_transports'] = array_values(array_unique($defaults));
 		if ($def) {
 			if (!$this->availability->isAvailable($def) || $type !== $id || $template->getLabel() !== $def->getLabel()
 				|| $template->getDescription() !== $def->getDescription() || $template->getScopeType() !== 'global'
 				|| $template->getScopeId() !== '' || isset($record['manual'])) {
 				throw new LogicException('Protected message identity.');
 			}
-			$record['fields'] = array_filter($fields, static fn($v, $k) => ($def->getDefaultSettings()[$k] ?? null) !== $v, ARRAY_FILTER_USE_BOTH);
+			$defaults = $def->getDefaultSettings() + ['allowed_transports'=>[], 'default_transports'=>[]];
+			$record['fields'] = array_filter($fields, static fn($v, $k) => ($defaults[$k] ?? null) !== $v, ARRAY_FILTER_USE_BOTH);
 		} else {
 			if (isset($definitions[$type]) || ($record !== [] && !isset($record['manual']))) {
 				throw new LogicException('Reserved message identity.');

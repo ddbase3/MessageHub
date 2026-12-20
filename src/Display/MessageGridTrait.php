@@ -49,7 +49,7 @@ trait MessageGridTrait {
 		$request['allFolders'] = $scope !== 'filtered';
 		$page = $this->listPage($request);
 		if ($page['total'] > 250 || count($page['data']) !== $page['total']
-			|| ($ids && (count($ids) !== $page['total'] || array_diff($ids, array_column($page['data'], 'id'))))) {
+			|| ($ids && (count($ids) !== $page['total'] || array_diff($ids, array_column($page['data'], $this->recordIdKey()))))) {
 			throw new InvalidArgumentException();
 		}
 		$rows = [];

@@ -95,7 +95,7 @@ final class MessageHubHtmlRenderingTest extends TestCase {
 	}
 
 	public function testTransportSettingsDisplayRendersThroughExistingView(): void {
-		$display = new MessageTransportAdminDisplay($this->createStub(IRequest::class), $this->view('Display/MessageTransportAdminDisplay.php'),
+		$display = new MessageTransportAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->createStub(IRequest::class), $this->view('Display/MessageTransportAdminDisplay.php'),
 			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
 			$this->createStub(IMessageTransportRegistry::class), $this->createStub(ISettingsStore::class), $this->authorization());
 		self::assertSame('rendered html', $display->getOutput());
