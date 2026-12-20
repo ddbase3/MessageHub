@@ -98,16 +98,16 @@ final class MessageHubPlugin implements IPlugin {
 			), IContainer::SHARED | IContainer::NOOVERWRITE)
 			->set(\Base3\MessageHub\Service\MailingConfiguration::class, fn($c) => new \Base3\MessageHub\Service\MailingConfiguration(
 				$c->get(IClassMap::class), $c->get(ISettingsStore::class), $c->get(FixedSettingsDefinitionAvailability::class),
-				$c->has(\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog::class) ? $c->get(\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog::class) : null
+				$c->get(\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog::class)
 			), IContainer::SHARED | IContainer::NOOVERWRITE)
 			->set(NotificationPreferences::class, fn($c) => new NotificationPreferences(
 				$c->get(IUsermanager::class), $c->get(IAuthorizationService::class), $c->get(ISettingsStore::class),
 				$c->get(IMessageTemplateRepository::class), $c->get(IMessageTransportRegistry::class),
-				$c->has(\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog::class) ? $c->get(\Base3\MessageHub\Service\MailingConfiguration::class) : null,
-				$c->has(\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog::class) ? $c->get(\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog::class) : null
+				$c->get(\Base3\MessageHub\Service\MailingConfiguration::class),
+				$c->get(\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog::class)
 			), IContainer::SHARED | IContainer::NOOVERWRITE)
 			->set(\Base3\MessageHub\Service\MailingRecipients::class, fn($c) => new \Base3\MessageHub\Service\MailingRecipients(
-				$c->get(IUsermanager::class), $c->has(\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog::class) ? $c->get(\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog::class) : null, $c->get(NotificationPreferences::class)
+				$c->get(IUsermanager::class), $c->get(\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog::class), $c->get(NotificationPreferences::class)
 			), IContainer::SHARED | IContainer::NOOVERWRITE)
 			->set(\Base3\MessageHub\Service\MailingService::class, fn($c) => new \Base3\MessageHub\Service\MailingService(
 				$c->get(IMessageRenderer::class), $c->get(IMessageService::class), $c->get(IAuthorizationService::class),

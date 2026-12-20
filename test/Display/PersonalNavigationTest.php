@@ -2,9 +2,8 @@
 
 namespace Base3\MessageHub\Test\Display;
 
-use Base3\Base3Backend\Authorization\AudienceCatalog;
-use Base3\Base3Backend\Authorization\AudienceEditor;
-use Base3\Base3Backend\Translation\ModuleTranslation;
+use Base3\Core\Usermanager\AudienceCatalog;
+use Base3\ClientStack\Service\AudienceEditor;
 use Base3\ClientStack\Display\AuthorizationAudienceUserSearchDisplay;
 use Base3\ClientStack\Display\SettingsDisplay;
 use Base3\ClientStack\Display\TabControlDisplay;
@@ -25,7 +24,6 @@ use Base3\CoreFoundation\Api\IRequest;
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
 use Base3\CoreFoundation\Authorization\Dto\AuthorizationDecision;
 use Base3\CoreFoundation\Database\Api\IDatabase;
-use Base3\CoreFoundation\Language\Api\ILanguage;
 use Base3\CoreFoundation\LinkTarget\Api\ILinkTargetService;
 use Base3\CoreFoundation\Session\Api\ISession;
 use Base3\CoreFoundation\Settings\Api\ISettingsStore;
@@ -54,34 +52,26 @@ final class PersonalNavigationTest extends TestCase {
 	public function testFeatureDiscoveryNavigationAndRevocation(): void {
 		if (!defined('DIR_TMP')) define('DIR_TMP', sys_get_temp_dir() . DIRECTORY_SEPARATOR);
 		$container = $this->createStub(IContainer::class);
-		$map = new class($container) extends PluginClassMap {
-			// Run the actual scanner in memory without touching the host's caches.
-			public function __construct(IContainer $container) {
-				parent::__construct($container);
-				$this->ctorCache = [];
-				$this->map = [];
-				$classes = [];
-				$this->scanClasses($classes, dirname(__DIR__, 3), 'MessageHub', 'src', 'Base3\\MessageHub');
-				$this->fillClassMap('MessageHub', $classes);
-				$this->fillClassMap('ClientStack', [
-					['class'=>TabControlDisplay::class, 'interfaces'=>class_implements(TabControlDisplay::class)],
-					['class'=>AuthorizationAudienceUserSearchDisplay::class, 'interfaces'=>class_implements(AuthorizationAudienceUserSearchDisplay::class)]
-				]);
-			}
-			public function addDemo(): void {
-				$this->fillClassMap('MessageHubDemo', [['class'=>DemoReportMailing::class, 'interfaces'=>class_implements(DemoReportMailing::class)]]);
-				$this->fillClassMap('Core', array_map(static fn(string $class) => ['class'=>$class,'interfaces'=>class_implements($class)],
-					[DailyWindowJobPolicy::class, WeeklyJobPolicy::class, MonthlyJobPolicy::class, YearlyJobPolicy::class]));
-			}
-			public function generate($regenerate = false): void {}
-		};
-		$language = $this->createStub(ILanguage::class);
-		$language->method('getLanguage')->willReturn('de');
+		$map = new PersonalNavigationClassMapFixture($container);
 		$modules = $this->createStub(IModuleRegistry::class);
 		$modules->method('getModuleNames')->willReturn(['Base3Framework','MessageHub','MessageHubDemo','ClientStack','Core','CoreFoundation']);
 		$modules->method('getModulePath')->willReturnCallback(static fn(string $name): string =>
 			$name === 'Base3Framework' ? dirname(__DIR__, 4) : dirname(__DIR__, 3) . '/' . $name);
-		$translation = new ModuleTranslation($language, $modules);
+		// Use the actual language fixtures without requiring a standalone backend in ILIAS.
+		$translation = $this->createStub(ITranslation::class);
+		$translation->method('translate')->willReturnCallback(static function(
+			string $set, string $section, string $key, string $fallback = '', array $replacements = []
+		) use ($modules): string {
+			$value = $fallback !== '' ? $fallback : $key;
+			foreach ($modules->getModuleNames() as $name) {
+				$path = $modules->getModulePath($name) . '/lang/' . $set . '/de.ini';
+				if (is_file($path)) {
+					$catalog = parse_ini_file($path, true, INI_SCANNER_RAW);
+					$value = $catalog[$section][$key] ?? $value;
+				}
+			}
+			return strtr($value, $replacements);
+		});
 		$user = $this->createStub(IUsermanager::class);
 		$user->method('getAllRoles')->willReturn([]);
 		$user->method('getUser')->willReturn(User::fromArray(['userid'=>'alice', 'id'=>42]));
@@ -149,7 +139,7 @@ final class PersonalNavigationTest extends TestCase {
 		$session->method('set')->willReturnCallback(static function ($key, $value) use (&$sessionValues) { $sessionValues[$key] = $value; });
 		$evaluator = new UserCriterionEvaluator($map);
 		$catalog = new AudienceCatalog($store, $map, $evaluator);
-		$editor = new AudienceEditor($map, $evaluator, $user, 'xrmrolecriterion');
+		$editor = new AudienceEditor($map, $evaluator, $user);
 		$editorView = $this->createStub(IAudienceEditorView::class);
 		$editorView->method('assets')->willReturn('<link rel="stylesheet" href="audience.css">');
 		$mailings = new MailingConfiguration($map, $store, new FixedSettingsDefinitionAvailability(), $catalog);

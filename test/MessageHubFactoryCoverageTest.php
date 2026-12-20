@@ -52,6 +52,7 @@ final class MessageHubFactoryCoverageTest extends TestCase {
 	public function testEveryRegisteredFactoryConstructsItsOwnedServiceWithFrameworkContracts(): void {
 		$definitions = [];
 		$services = [
+			\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog::class => $this->createStub(\Base3\CoreFoundation\Usermanager\Api\IAudienceCatalog::class),
 			\Base3\CoreFoundation\Usermanager\Api\IUsermanager::class => $this->createStub(\Base3\CoreFoundation\Usermanager\Api\IUsermanager::class),
 			\Base3\CoreFoundation\Authorization\Api\IAuthorizationService::class => $this->createStub(\Base3\CoreFoundation\Authorization\Api\IAuthorizationService::class),
 			\Base3\CoreFoundation\Settings\FixedSettingsDefinitionAvailability::class => new \Base3\CoreFoundation\Settings\FixedSettingsDefinitionAvailability(),

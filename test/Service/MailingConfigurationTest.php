@@ -12,6 +12,23 @@ use Base3\MessageHub\Service\MailingConfiguration;
 use PHPUnit\Framework\TestCase;
 
 final class MailingConfigurationTest extends TestCase {
+
+	public function testDiscoveredMailingIsListedWithoutPersistingOrCheckingRecipients(): void {
+		$definition = new MailingDefinitionFixture();
+		$map = $this->createMock(IClassMap::class);
+		$map->method('getInstancesByInterface')->with(IMailingDefinition::class)->willReturn([$definition]);
+		$store = $this->createMock(ISettingsStore::class);
+		$store->expects(self::never())->method('set');
+		$store->expects(self::never())->method('save');
+		$catalog = $this->createMock(IAudienceCatalog::class);
+		$catalog->expects(self::never())->method('validateAudience');
+		$configuration = new MailingConfiguration($map, $store, new FixedSettingsDefinitionAvailability(), $catalog);
+		self::assertSame(['audiencetestmailing' => $definition], $configuration->definitions());
+
+		$unavailable = new FixedSettingsDefinitionAvailability(['audiencetestmailing' => false]);
+		self::assertSame([], (new MailingConfiguration($map, $store, $unavailable, $catalog))->definitions());
+	}
+
 	public function testPolicyValidationAndIsolationWithoutSettingsWrites(): void {
 		$map=$this->createStub(IClassMap::class);
 		$policy=$this->createStub(IJobExecutionPolicy::class);

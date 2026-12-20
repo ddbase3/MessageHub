@@ -11,13 +11,12 @@ use Base3\MessagingFoundation\Dto\Message;
 final class MailingRecipients {
 	public function __construct(
 		private readonly IUsermanager $users,
-		private readonly ?IAudienceCatalog $audiences,
+		private readonly IAudienceCatalog $audiences,
 		private readonly NotificationPreferences $preferences
 	) {}
 
 	/** @return array<string,array{user:User,reason:string}> Deduplicated matches keyed by authority owner hash. */
 	public function resolve(string $type, array $audience): array {
-		if (!$this->audiences) throw new \RuntimeException('Audience catalog unavailable.');
 		$this->audiences->validateAudience($audience);
 		if ($audience === []) return [];
 		$rows = [];

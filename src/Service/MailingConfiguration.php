@@ -19,12 +19,11 @@ final class MailingConfiguration {
 		private readonly IClassMap $classes,
 		private readonly ISettingsStore $settings,
 		private readonly FixedSettingsDefinitionAvailability $availability,
-		private readonly ?IAudienceCatalog $audiences
+		private readonly IAudienceCatalog $audiences
 	) {}
 
 	/** @return array<string,IMailingDefinition> Available code-owned definitions; never persists. */
 	public function definitions(): array {
-		if (!$this->audiences) return [];
 		$items = [];
 		foreach ($this->classes->getInstancesByInterface(IMailingDefinition::class) as $definition) {
 			if (!$definition instanceof IMailingDefinition) throw new InvalidArgumentException('Invalid mailing definition.');
@@ -59,7 +58,6 @@ final class MailingConfiguration {
 	public function validate(IMailingDefinition $definition, array $value): array {
 		if (!is_bool($value['enabled'] ?? null) || !is_array($value['audience'] ?? null)
 			|| !is_array($value['policy'] ?? null) || !is_array($value['configuration'] ?? null)) throw new InvalidArgumentException('Invalid mailing settings.');
-		if (!$this->audiences) throw new InvalidArgumentException('Audience catalog unavailable.');
 		$this->audiences->validateAudience($value['audience']);
 		$config = array_replace($definition->getDefaultConfiguration(), $value['configuration']);
 		$schema = $definition->getConfigurationSchema();

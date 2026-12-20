@@ -1,6 +1,11 @@
 # Troubleshooting and acceptance
 
-If a mailing is absent, inspect the active module manifest, ClassMap and fixed definition availability. If the audience editor is unavailable, inspect the host audience catalog and ClientStack bindings. Do not replace the host identity source. If a recipient is excluded, inspect current directory membership, template activation, allowed channels on the template, active personal transports, channel-specific verified destinations (including Messenger access), and the recipient’s current personal channel preferences. The preview does not guarantee a successful delivery.
+If a mailing is absent, inspect the active module manifest, ClassMap and fixed definition availability. A missing required IAudienceCatalog binding is a composition error, not an empty
+mailing definition list. Verify CorePlugin and ClientStackPlugin registration and
+that the host has selected its existing settings dataset. ILIAS must not install
+Base3Backend to obtain these services. For Messenger delivery in a worker,
+verify the host authorization adapter resolves the exact native recipient instead
+of requiring a current request user. Do not replace the host identity source. If a recipient is excluded, inspect current directory membership, template activation, allowed channels on the template, active personal transports, channel-specific verified destinations (including Messenger access), and the recipient’s current personal channel preferences. The preview does not guarantee a successful delivery.
 
 If an authorized user receives HTTP 403 opening Mailings or using its user search, first check automatic ClassMap constructor injection. The audience catalog, editor and editor view are required display dependencies; the shared user search requires the ClassMap for discovered scopes. Nullable class-typed parameters receive their declared defaults rather than the container binding. These services must therefore be mandatory constructor parameters. The module manifest changes invalidate the existing constructor recipe cache. Do not grant additional rights or bypass feature/CSRF checks. Run PersonalNavigationTest through the actual PluginClassMap to verify the navigation entry, HTML and JSON access, user search, invalid CSRF and feature withdrawal.
 
