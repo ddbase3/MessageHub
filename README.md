@@ -1959,7 +1959,7 @@ Discoverable mailing definitions use the existing template, variant, recipient p
 
 Mailings administration identifies the definition’s source module, shows status and audience assignments with the shared grid pills, and presents the last completed queue-generation run. Template/variant editing remains in the host’s existing settings navigation; no direct links are emitted by the mailing row menu.
 
-Mailings use the ordinary personal notification channel policy without an email-only filter. Regular queue identity is scoped to the mailing, run, account owner and transport, preserving accepted queue IDs on resumed runs. The timing column shows the actual configured policy field values with their schema labels. The Templates grid presents the permitted and explicit default personal channels separately from the technical default for direct dispatch.
+Mailings use the ordinary personal notification channel policy without an email-only filter. Regular queue identity is scoped to the mailing, run, account owner and transport, preserving accepted queue IDs on resumed runs. The timing column shows the actual configured policy field values with their schema labels using UiFoundation’s shared JobExecutionPolicySummary (also used by DataDock). The Templates grid presents the permitted and explicit default personal channels separately from the technical default for direct dispatch.
 
 The mailing runtime requires IAudienceCatalog from Core (or the application's
 authoritative implementation of the same contract) and uses ClientStack's shared

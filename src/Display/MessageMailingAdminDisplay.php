@@ -12,7 +12,7 @@ use Base3\MessageHub\Job\MessageHubMailingWorkerJob;
 use Base3\MessageHub\SettingsTab\MessagemailingadminSettingsTab;
 use Base3\UiFoundation\Api\{IAudienceEditor,IAudienceEditorView};
 use Base3\CoreFoundation\Translation\Api\ITranslation;
-use Base3\UiFoundation\Settings\AudienceSummary;
+use Base3\UiFoundation\Settings\{AudienceSummary,JobExecutionPolicySummary};
 use Throwable;
 
 final class MessageMailingAdminDisplay implements IDisplay {
@@ -123,10 +123,13 @@ final class MessageMailingAdminDisplay implements IDisplay {
 				}
 			}
 			$audience = AudienceSummary::summarize($this->editor->describe($settings['audience']), $roles, $criteria, $t);
+			$timing = JobExecutionPolicySummary::summarize($settings['policy'], $policies,
+				fn(string $key, string $fallback): string => $this->translation->translate('Display', self::getName(), $key, $fallback),
+				fn(bool $value): string => $this->translation->translate('Display', 'messagehub_common', $value ? 'true_label' : 'false_label'));
 			$rows[] = ['id'=>$id,'label'=>$definition->getLabel(),'description'=>$definition->getDescription(),
 				'plugin'=>$module,'enabled'=>(int)$settings['enabled'],'policy'=>$settings['policy']['policy'],
-				'policy_label'=>$settings['policy']['policy'] === '' ? '' : $this->policyLabel($settings['policy']['policy'], $policies),
-				'policy_data_text'=>$this->policyDataText($settings['policy'], $policies),
+				'policy_label'=>$timing['label'],
+				'policy_data_text'=>$timing['parameters'],
 				'audience'=>$audience['audiences'],'last'=>$this->state->get(MessageHubMailingWorkerJob::key($id,'last')),
 				'status'=>!empty($invalid) ? 'error' : $this->state->get(MessageHubMailingWorkerJob::key($id,'status'),'idle')];
 			unset($invalid);
@@ -134,53 +137,6 @@ final class MessageMailingAdminDisplay implements IDisplay {
 		return $this->pageResponse($this->listPageFromRows($rows,$request),$request);
 	}
 
-	private function policyLabel(string $id, array $policies): string {
-		return $policies[$id]['schema']['title'] ?? $this->translation->translate('Display', self::getName(), $id, $policies[$id]['label'] ?? $id);
-	}
-
-	/** Present stored parameters using the discovered schemas and the same translated labels as the editor. */
-	private function policyDataText(array $policy, array $policies): string {
-		$id = $policy['policy'] ?? '';
-		$data = $policy['data'] ?? [];
-		$schema = $policies[$id]['schema'] ?? [];
-		if ($id === '' || $data === []) return '';
-		$t = fn(string $key, string $fallback): string => $this->translation->translate('Display', self::getName(), $key, $fallback);
-		$nested = function (array $child) use ($policies): string {
-			$id = $child['policy'];
-			$title = $this->policyLabel($id, $policies);
-			$detail = $this->policyDataText($child, $policies);
-			return $title . ($detail === '' ? '' : ' (' . $detail . ')');
-		};
-		if (($schema['type'] ?? null) === 'array' && isset($schema['items']['properties']['policy'])) {
-			return implode('; ', array_map($nested, $data['items'] ?? $data));
-		}
-		if (isset($schema['properties']['policy'], $schema['properties']['data'])) {
-			return $nested($data['item'] ?? $data);
-		}
-		$parts = [];
-		foreach ($data as $key=>$value) {
-			if (in_array($key, ['id', 'policy_id'], true)) continue;
-			$property = $schema['properties'][$key] ?? [];
-			$label = $property['title'] ?? $t((string)$key, (string)$key);
-			if (isset($property['enum'], $property['enumNames'])) {
-				$index = array_search($value, $property['enum'], true);
-				if ($index !== false) $value = $property['enumNames'][$index] ?? $value;
-			}
-			if (is_array($value) && array_is_list($value) && isset($property['items']['enum'], $property['items']['enumNames'])) {
-				$value = implode(', ', array_map(static function ($entry) use ($property) {
-					$index = array_search($entry, $property['items']['enum'], true);
-					return $index === false ? (string)$entry : ($property['items']['enumNames'][$index] ?? (string)$entry);
-				}, $value));
-			}
-			if (is_bool($value)) {
-				$value = $this->translation->translate('Display', 'messagehub_common', $value ? 'true_label' : 'false_label');
-			} elseif (!is_scalar($value)) {
-				$value = json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-			}
-			$parts[] = $label . ': ' . $value;
-		}
-		return implode('; ', $parts);
-	}
 
 	private function action(array $data, string $actor, string $csrf): array {
 		$mode = $data['mode'] ?? '';
