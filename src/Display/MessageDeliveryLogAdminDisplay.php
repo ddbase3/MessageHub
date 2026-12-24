@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -36,8 +36,14 @@ final class MessageDeliveryLogAdminDisplay implements IDisplay {
 	use MessageGridTrait;
 
 	private const EXPORT_FIELDS = [
-		'id', 'created_at', 'status', 'type_name', 'subject',
-		'transport_name', 'attempts', 'error_message'
+		'id',
+		'created_at',
+		'status',
+		'type_name',
+		'subject',
+		'transport_name',
+		'attempts',
+		'error_message'
 	];
 
 	public function __construct(
@@ -64,10 +70,12 @@ final class MessageDeliveryLogAdminDisplay implements IDisplay {
 	}
 
 	public function getOutput(string $out = 'html', bool $final = false): string {
-		if (!$this->settingsAuthorization->decide(new AuthorizationRequest(
-			$this->settingsAuthorization->getDefaultAuthority(),
-			Permission::for('feature', \Base3\MessageHub\SettingsTab\MessagedeliverylogadminSettingsTab::getName())
-		))->isAllowed()) {
+		if (!$this->settingsAuthorization->decide(
+			new AuthorizationRequest(
+				$this->settingsAuthorization->getDefaultAuthority(),
+				Permission::for('feature', \Base3\MessageHub\SettingsTab\MessagedeliverylogadminSettingsTab::getName())
+			)
+		)->isAllowed()) {
 			http_response_code(403);
 			return '';
 		}
@@ -88,9 +96,20 @@ final class MessageDeliveryLogAdminDisplay implements IDisplay {
 		$this->configureExport();
 		$this->view->assign('translations', $translations);
 		$this->view->assign('grid_strings', $gridStrings);
-		$this->view->assign('service', $this->linkTargetService->getLink(['name' => self::getName(), 'out' => 'json']));
+		$this->view->assign(
+			'service',
+			$this->linkTargetService->getLink(
+				[
+					'name' => self::getName(),
+					'out' => 'json'
+				]
+			)
+		);
 		$this->view->assign('resolve', fn($src) => $this->assetResolver->resolve((string)$src));
-		$this->view->assign('transport_filter_options', $this->filterOptionService->getDeliveryTransportOptions());
+		$this->view->assign(
+			'transport_filter_options',
+			$this->filterOptionService->getDeliveryTransportOptions()
+		);
 		$this->view->assign('type_filter_options', $this->filterOptionService->getDeliveryTypeOptions());
 		return $this->view->loadTemplate();
 	}
@@ -110,7 +129,15 @@ final class MessageDeliveryLogAdminDisplay implements IDisplay {
 			}
 			if(($payload['mode'] ?? '') === 'detail') {
 				$detail = $this->deliveryRepository->detail((string)($payload['id'] ?? ''));
-				return $this->json(['ok' => true, 'mode' => 'detail', 'found' => $detail !== null, 'detail' => $detail], $final);
+				return $this->json(
+					[
+						'ok' => true,
+						'mode' => 'detail',
+						'found' => $detail !== null,
+						'detail' => $detail
+					],
+					$final
+				);
 			}
 			$request = $this->normalizeListRequest($payload);
 			return $this->json($this->listPage($request), $final);

@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -56,7 +56,11 @@ final class PhpMailerMessageTransport extends AbstractMessageTransport implement
 			$secure = strtolower($this->readString($settings, 'smtp_secure', 'tls'));
 			$summary[] = $host !== '' ? 'Server: ' . $host . ':' . $port : 'Server: not configured';
 			$summary[] = 'Encryption: ' . ($secure !== '' ? strtoupper($secure === 'tls' ? 'STARTTLS' : $secure) : 'None');
-			$summary[] = 'Authentication: ' . ($this->readBool($settings, 'smtp_auth', true) ? 'enabled' : 'disabled');
+			$summary[] = 'Authentication: ' . ($this->readBool(
+				$settings,
+				'smtp_auth',
+				true
+			) ? 'enabled' : 'disabled');
 			$summary[] = 'Password: ' . ($this->hasConfiguredValue($settings['smtp_password'] ?? null) ? 'configured' : 'not configured');
 		}
 
@@ -88,10 +92,14 @@ final class PhpMailerMessageTransport extends AbstractMessageTransport implement
 			$this->applyAttachments($mail, $message->getAttachments());
 			$mail->send();
 
-			return $this->success('Message sent by PHPMailer.', '', [
-				'transport' => self::getName(),
-				'mode' => $this->readString($settings, 'mode', 'mail')
-			]);
+			return $this->success(
+				'Message sent by PHPMailer.',
+				'',
+				[
+					'transport' => self::getName(),
+					'mode' => $this->readString($settings, 'mode', 'mail')
+				]
+			);
 		} catch(PHPMailerException $exception) {
 			return $this->failureFromException('PHPMailer', $exception, ['transport' => self::getName()]);
 		} catch(Throwable $exception) {
@@ -114,7 +122,16 @@ final class PhpMailerMessageTransport extends AbstractMessageTransport implement
 				'smtp_auth' => ['type' => 'boolean'],
 				'smtp_username' => ['type' => 'string'],
 				'smtp_password' => ['description' => 'ConfigValue definition or fixed secret'],
-				'smtp_secure' => ['type' => 'string', 'enum' => ['', 'tls', 'ssl', 'starttls', 'smtps']],
+				'smtp_secure' => [
+					'type' => 'string',
+					'enum' => [
+						'',
+						'tls',
+						'ssl',
+						'starttls',
+						'smtps'
+					]
+				],
 				'debug' => ['type' => 'boolean']
 			]
 		];
@@ -127,7 +144,11 @@ final class PhpMailerMessageTransport extends AbstractMessageTransport implement
 
 		if(strtolower($this->readString($settings, 'mode', 'mail')) === 'smtp') {
 			$mail->isSMTP();
-			$mail->SMTPDebug = $this->readBool($settings, 'debug', false) ? SMTP::DEBUG_SERVER : SMTP::DEBUG_OFF;
+			$mail->SMTPDebug = $this->readBool(
+				$settings,
+				'debug',
+				false
+			) ? SMTP::DEBUG_SERVER : SMTP::DEBUG_OFF;
 			$mail->Host = $this->readString($settings, 'smtp_host', '');
 			$mail->Port = $this->readInt($settings, 'smtp_port', 587);
 			$mail->SMTPAuth = $this->readBool($settings, 'smtp_auth', true);
@@ -149,16 +170,32 @@ final class PhpMailerMessageTransport extends AbstractMessageTransport implement
 	}
 
 	private function applySender(PHPMailer $mail, Message $message, array $settings): void {
-		$fromAddress = $message->getFromAddress() !== '' ? $message->getFromAddress() : $this->readString($settings, 'from_address', '');
-		$fromName = $message->getFromName() !== '' ? $message->getFromName() : $this->readString($settings, 'from_name', '');
+		$fromAddress = $message->getFromAddress() !== '' ? $message->getFromAddress() : $this->readString(
+			$settings,
+			'from_address',
+			''
+		);
+		$fromName = $message->getFromName() !== '' ? $message->getFromName() : $this->readString(
+			$settings,
+			'from_name',
+			''
+		);
 
 		if($fromAddress === '') {
 			throw new \InvalidArgumentException('PHPMailer transport needs a from_address setting or message sender address.');
 		}
 
 		$mail->setFrom($fromAddress, $fromName);
-		$replyToAddress = $message->getReplyToAddress() !== '' ? $message->getReplyToAddress() : $this->readString($settings, 'reply_to_address', '');
-		$replyToName = $message->getReplyToName() !== '' ? $message->getReplyToName() : $this->readString($settings, 'reply_to_name', '');
+		$replyToAddress = $message->getReplyToAddress() !== '' ? $message->getReplyToAddress() : $this->readString(
+			$settings,
+			'reply_to_address',
+			''
+		);
+		$replyToName = $message->getReplyToName() !== '' ? $message->getReplyToName() : $this->readString(
+			$settings,
+			'reply_to_name',
+			''
+		);
 
 		if($replyToAddress !== '') {
 			$mail->addReplyTo($replyToAddress, $replyToName);

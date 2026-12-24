@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -24,7 +24,10 @@ trait AdminDisplayTrait {
 			header('Content-Type: application/json; charset=utf-8');
 		}
 
-		return (string) json_encode($response, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+		return (string) json_encode(
+			$response,
+			JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT
+		);
 	}
 
 	private function normalizeListRequest(array $payload): array {
@@ -67,7 +70,9 @@ trait AdminDisplayTrait {
 	}
 
 
-	/** Stable native record key used by list ordering and selected export. */
+	/**
+	 * Stable native record key used by list ordering and selected export.
+	 */
 	private function recordIdKey(): string { return 'id'; }
 
 	private function listPageFromRows(array $rows, array $request): array {
@@ -154,7 +159,10 @@ trait AdminDisplayTrait {
 	}
 
 	private function listRowMatchesSearch(array $row, string $search): bool {
-		return strpos($this->lowerListValue($this->flattenListValue($row)), $this->lowerListValue($search)) !== false;
+		return strpos(
+			$this->lowerListValue($this->flattenListValue($row)),
+			$this->lowerListValue($search)
+		) !== false;
 	}
 
 	private function listRowMatchesFilters(array $row, array $filters): bool {
@@ -169,7 +177,12 @@ trait AdminDisplayTrait {
 			}
 
 			if($this->isExactListFilter($key)) {
-				if($this->normalizeComparableListValue($this->readListFilterValue($row, $key)) !== $this->normalizeComparableListValue($needle)) {
+				if($this->normalizeComparableListValue(
+					$this->readListFilterValue(
+						$row,
+						$key
+					)
+				) !== $this->normalizeComparableListValue($needle)) {
 					return false;
 				}
 
@@ -186,7 +199,20 @@ trait AdminDisplayTrait {
 	}
 
 	private function isExactListFilter(string $key): bool {
-		return in_array($key, ['status', 'enabled', 'installed', 'is_default', 'template_id', 'default_transport_exact', 'transport_name_exact', 'type_name_exact'], true);
+		return in_array(
+			$key,
+			[
+				'status',
+				'enabled',
+				'installed',
+				'is_default',
+				'template_id',
+				'default_transport_exact',
+				'transport_name_exact',
+				'type_name_exact'
+			],
+			true
+		);
 	}
 
 	private function readListFilterValue(array $row, string $key): string {
@@ -232,7 +258,16 @@ trait AdminDisplayTrait {
 				$result = $this->compareListValues($aValue, $bValue);
 
 				if($result === 0) {
-					$result = $this->compareListValues($this->readSortListValue($a, $this->recordIdKey()), $this->readSortListValue($b, $this->recordIdKey()));
+					$result = $this->compareListValues(
+						$this->readSortListValue(
+							$a,
+							$this->recordIdKey()
+						),
+						$this->readSortListValue(
+							$b,
+							$this->recordIdKey()
+						)
+					);
 				}
 
 				return $direction === 'desc' ? -$result : $result;

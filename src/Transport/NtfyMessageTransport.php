@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -36,12 +36,22 @@ final class NtfyMessageTransport extends AbstractHttpMessageTransport implements
 	public function getSettingsSummary(array $settings = []): string {
 		$authMode = strtolower($this->readString($settings, 'auth_mode', 'none'));
 
-		return $this->createSummary([
-			'Server: ' . ($this->readString($settings, 'base_url', 'https://ntfy.sh') ?: 'not configured'),
-			'Default topic: ' . ($this->readString($settings, 'default_topic', '') ?: 'not configured'),
-			'Authentication: ' . $authMode,
-			'Priority: ' . ($this->readString($settings, 'priority', 'default') ?: 'default')
-		]);
+		return $this->createSummary(
+			[
+				'Server: ' . ($this->readString(
+					$settings,
+					'base_url',
+					'https://ntfy.sh'
+				) ?: 'not configured'),
+				'Default topic: ' . ($this->readString(
+					$settings,
+					'default_topic',
+					''
+				) ?: 'not configured'),
+				'Authentication: ' . $authMode,
+				'Priority: ' . ($this->readString($settings, 'priority', 'default') ?: 'default')
+			]
+		);
 	}
 
 	public function supports(Message $message, array $settings = []): bool {
@@ -120,10 +130,16 @@ final class NtfyMessageTransport extends AbstractHttpMessageTransport implements
 				);
 
 				if(!$response->isSuccessful()) {
-					return $this->failure($this->getHttpError($response, 'ntfy rejected the message.'), [
-						'status_code' => $response->getStatusCode(),
-						'topic' => $topic
-					]);
+					return $this->failure(
+						$this->getHttpError(
+							$response,
+							'ntfy rejected the message.'
+						),
+						[
+							'status_code' => $response->getStatusCode(),
+							'topic' => $topic
+						]
+					);
 				}
 
 				$json = $response->getJson();
@@ -133,11 +149,15 @@ final class NtfyMessageTransport extends AbstractHttpMessageTransport implements
 				}
 			}
 
-			return $this->success('Message sent by ntfy.', $messageIds[0] ?? '', [
-				'transport' => self::getName(),
-				'deliveries' => count($topics),
-				'message_ids' => $messageIds
-			]);
+			return $this->success(
+				'Message sent by ntfy.',
+				$messageIds[0] ?? '',
+				[
+					'transport' => self::getName(),
+					'deliveries' => count($topics),
+					'message_ids' => $messageIds
+				]
+			);
 		} catch(Throwable $exception) {
 			return $this->failureFromException('ntfy', $exception);
 		}
@@ -154,7 +174,17 @@ final class NtfyMessageTransport extends AbstractHttpMessageTransport implements
 				'token' => ['description' => 'ConfigValue definition or fixed secret'],
 				'username' => ['type' => 'string'],
 				'password' => ['description' => 'ConfigValue definition or fixed secret'],
-				'priority' => ['type' => 'string', 'enum' => ['', 'min', 'low', 'default', 'high', 'max']],
+				'priority' => [
+					'type' => 'string',
+					'enum' => [
+						'',
+						'min',
+						'low',
+						'default',
+						'high',
+						'max'
+					]
+				],
 				'tags' => ['type' => 'array'],
 				'click_url' => ['type' => 'string'],
 				'markdown' => ['type' => 'boolean'],
@@ -168,10 +198,18 @@ final class NtfyMessageTransport extends AbstractHttpMessageTransport implements
 
 	private function formatTags(mixed $tags): string {
 		if(is_array($tags)) {
-			return implode(',', array_values(array_filter(array_map(
-				fn(mixed $tag): string => is_scalar($tag) ? trim((string)$tag) : '',
-				$tags
-			), fn(string $tag): bool => $tag !== '')));
+			return implode(
+				',',
+				array_values(
+					array_filter(
+						array_map(
+							fn(mixed $tag): string => is_scalar($tag) ? trim((string)$tag) : '',
+							$tags
+						),
+						fn(string $tag): bool => $tag !== ''
+					)
+				)
+			);
 		}
 
 		return is_scalar($tags) ? trim((string)$tags) : '';

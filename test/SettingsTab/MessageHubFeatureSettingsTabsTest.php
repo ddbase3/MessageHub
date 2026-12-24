@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -54,7 +54,13 @@ final class MessageHubFeatureSettingsTabsTest extends TestCase {
 
 	public function testEveryFeatureTabExposesItsNavigationTargetAndUniquePermission(): void {
 		$translation = $this->createStub(ITranslation::class);
-		$translation->method('translate')->willReturnCallback(static fn(string $set, string $section, string $key): string => $key);
+		$translation->method('translate')->willReturnCallback(
+			static fn(
+				string $set,
+				string $section,
+				string $key
+			): string => $key
+		);
 		foreach(self::TABS as [$class, $displayName, $order]) {
 			$tab = new $class($translation, $this->authorization(AuthorizationDecision::deny()));
 			self::assertInstanceOf(ISettingsTab::class, $tab);
@@ -74,9 +80,27 @@ final class MessageHubFeatureSettingsTabsTest extends TestCase {
 	public function testEveryFeatureTabVisibilityUsesAuthoritativeDecisions(): void {
 		$translation = $this->createStub(ITranslation::class);
 		foreach(self::TABS as [$class]) {
-			self::assertTrue((new $class($translation, $this->authorization(AuthorizationDecision::allow())))->isVisible(), $class);
-			self::assertFalse((new $class($translation, $this->authorization(AuthorizationDecision::deny())))->isVisible(), $class);
-			self::assertFalse((new $class($translation, $this->authorization(AuthorizationDecision::indeterminate())))->isVisible(), $class);
+			self::assertTrue(
+				(new $class(
+					$translation,
+					$this->authorization(AuthorizationDecision::allow())
+				))->isVisible(),
+				$class
+			);
+			self::assertFalse(
+				(new $class(
+					$translation,
+					$this->authorization(AuthorizationDecision::deny())
+				))->isVisible(),
+				$class
+			);
+			self::assertFalse(
+				(new $class(
+					$translation,
+					$this->authorization(AuthorizationDecision::indeterminate())
+				))->isVisible(),
+				$class
+			);
 		}
 	}
 
@@ -88,8 +112,10 @@ final class MessageHubFeatureSettingsTabsTest extends TestCase {
 			$tabs[] = new $class($translation, $authorization);
 		}
 		usort($tabs, static fn(ISettingsTab $a, ISettingsTab $b): int => $a->getOrder() <=> $b->getOrder());
-		self::assertSame(array_column(self::TABS, 1),
-			array_map(static fn(ISettingsTab $tab): ?string => $tab->getDisplayName(), $tabs));
+		self::assertSame(
+			array_column(self::TABS, 1),
+			array_map(static fn(ISettingsTab $tab): ?string => $tab->getDisplayName(), $tabs)
+		);
 		$root = dirname(__DIR__, 2);
 		self::assertFileDoesNotExist($root . '/src/SettingsTab/MessagehubdashboardSettingsTab.php');
 		self::assertFileDoesNotExist($root . '/src/Display/MessageHubDashboardDisplay.php');

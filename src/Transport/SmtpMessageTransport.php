@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -41,13 +41,23 @@ final class SmtpMessageTransport extends AbstractMessageTransport implements IMe
 		$encryption = strtolower($this->readString($settings, 'encryption', 'starttls'));
 		$auth = $this->readBool($settings, 'auth', true);
 
-		return $this->createSummary([
-			$host !== '' ? 'Server: ' . $host . ':' . $port : 'Server: not configured',
-			'Encryption: ' . ($encryption !== '' ? strtoupper($encryption) : 'None'),
-			'Authentication: ' . ($auth ? 'enabled' : 'disabled'),
-			$auth ? 'Username: ' . ($this->readString($settings, 'username', '') !== '' ? $this->readString($settings, 'username', '') : 'not configured') : '',
-			$auth ? 'Password: ' . ($this->hasConfiguredValue($settings['password'] ?? null) ? 'configured' : 'not configured') : ''
-		]);
+		return $this->createSummary(
+			[
+				$host !== '' ? 'Server: ' . $host . ':' . $port : 'Server: not configured',
+				'Encryption: ' . ($encryption !== '' ? strtoupper($encryption) : 'None'),
+				'Authentication: ' . ($auth ? 'enabled' : 'disabled'),
+				$auth ? 'Username: ' . ($this->readString(
+					$settings,
+					'username',
+					''
+				) !== '' ? $this->readString(
+					$settings,
+					'username',
+					''
+				) : 'not configured') : '',
+				$auth ? 'Password: ' . ($this->hasConfiguredValue($settings['password'] ?? null) ? 'configured' : 'not configured') : ''
+			]
+		);
 	}
 
 	public function personalDestination(): string { return 'email'; }
@@ -65,7 +75,11 @@ final class SmtpMessageTransport extends AbstractMessageTransport implements IMe
 
 		try {
 			$mime = (new MimeMessageBuilder())->build($message, $settings);
-			$details = (new SmtpClient())->send($mime, $settings, $this->resolveString($settings['password'] ?? ''));
+			$details = (new SmtpClient())->send(
+				$mime,
+				$settings,
+				$this->resolveString($settings['password'] ?? '')
+			);
 			$details['transport'] = self::getName();
 
 			return $this->success('Message accepted by the SMTP server.', '', $details);

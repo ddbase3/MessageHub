@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of MessageHub for BASE3 Framework.
+ *
+ * MessageHub implements queue-based messaging for BASE3 applications.
+ * It manages templates, retries, deliveries and transport discovery.
+ * Transport-neutral contracts are defined by MessagingFoundation.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/messagehub
+ * https://github.com/ddbase3/MessageHub
+ **********************************************************************/
+
 namespace Base3\MessageHub\Test\Service;
 
 use Base3\CoreFoundation\Api\IClassMap;
@@ -39,7 +54,10 @@ final class DocumentDeliveryTest extends TestCase {
 		$source->expects(self::once())->method('viewUrl')->with('v1')->willReturn('https://example.org/?id=1&doc=2');
 		$source->expects(self::exactly((int)$files))->method('contents')->with('v1')->willReturn("test\0");
 		$map = $this->createMock(IClassMap::class);
-		$map->expects(self::once())->method('getInstanceByInterfaceName')->with(IMessageAttachmentSource::class, 'sample')->willReturn($source);
+		$map->expects(self::once())->method('getInstanceByInterfaceName')->with(
+			IMessageAttachmentSource::class,
+			'sample'
+		)->willReturn($source);
 		$transport = $this->createMock(IMessageTransport::class);
 		$transport->method('acceptsFiles')->willReturn($files);
 		$transport->method('supports')->willReturn(true);
@@ -63,13 +81,36 @@ final class DocumentDeliveryTest extends TestCase {
 		$registry->method('getTransport')->willReturn($transport);
 		$queue = $this->createMock(IMessageQueueRepository::class);
 		$queue->expects(self::once())->method($fail ? 'markFailed' : 'markSent');
-		$service = new MessageDeliveryService($this->preferences(), $map, $registry, $this->createStub(IMessageDeliveryRepository::class),
-			$queue, $this->createStub(IEventManager::class), $this->createStub(ILogger::class));
+		$service = new MessageDeliveryService(
+			$this->preferences(),
+			$map,
+			$registry,
+			$this->createStub(IMessageDeliveryRepository::class),
+			$queue,
+			$this->createStub(IEventManager::class),
+			$this->createStub(ILogger::class)
+		);
 		$serializer = new MessageSerializer();
-		$message = new Message('sample', 'Example', 'Text', '<p>Text</p>', [], [
-			new MessageAttachment('', 'A&B.pdf', 'application/pdf', false, '', 'sample', 'v1')
-		]);
-		$service->deliver(new QueuedMessage('q', $serializer->decode($serializer->encode($message)), 'test', 'processing', 0, 3));
+		$message = new Message(
+			'sample',
+			'Example',
+			'Text',
+			'<p>Text</p>',
+			[],
+			[
+				new MessageAttachment('', 'A&B.pdf', 'application/pdf', false, '', 'sample', 'v1')
+			]
+		);
+		$service->deliver(
+			new QueuedMessage(
+				'q',
+				$serializer->decode($serializer->encode($message)),
+				'test',
+				'processing',
+				0,
+				3
+			)
+		);
 		self::assertInstanceOf(Message::class, $sent);
 		self::assertStringContainsString('https://example.org/?id=1&doc=2', $sent->getBodyText());
 		self::assertStringContainsString('id=1&amp;doc=2">A&amp;B.pdf', $sent->getBodyHtml());

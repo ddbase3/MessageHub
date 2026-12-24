@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -36,12 +36,22 @@ final class TelegramMessageTransport extends AbstractHttpMessageTransport implem
 	public function getSettingsSummary(array $settings = []): string {
 		$parseMode = $this->readString($settings, 'parse_mode', '');
 
-		return $this->createSummary([
-			'Bot token: ' . ($this->hasConfiguredValue($settings['bot_token'] ?? null) ? 'configured' : 'not configured'),
-			'Default chat: ' . ($this->readString($settings, 'default_chat_id', '') ?: 'not configured'),
-			$parseMode !== '' ? 'Parse mode: ' . $parseMode : 'Plain text',
-			$this->readBool($settings, 'disable_notification', false) ? 'Silent delivery' : 'Normal notification'
-		]);
+		return $this->createSummary(
+			[
+				'Bot token: ' . ($this->hasConfiguredValue($settings['bot_token'] ?? null) ? 'configured' : 'not configured'),
+				'Default chat: ' . ($this->readString(
+					$settings,
+					'default_chat_id',
+					''
+				) ?: 'not configured'),
+				$parseMode !== '' ? 'Parse mode: ' . $parseMode : 'Plain text',
+				$this->readBool(
+					$settings,
+					'disable_notification',
+					false
+				) ? 'Silent delivery' : 'Normal notification'
+			]
+		);
 	}
 
 	public function personalDestination(): string { return 'chat'; }
@@ -72,7 +82,14 @@ final class TelegramMessageTransport extends AbstractHttpMessageTransport implem
 		if($chatIds === [] && $defaultChatId !== '') {
 			$chatIds[] = $defaultChatId;
 		}
-		$chatIds = array_values(array_unique(array_filter($chatIds, fn(string $chatId): bool => $chatId !== '')));
+		$chatIds = array_values(
+			array_unique(
+				array_filter(
+					$chatIds,
+					fn(string $chatId): bool => $chatId !== ''
+				)
+			)
+		);
 
 		if($chatIds === []) {
 			return $this->failure('Telegram transport needs a TO recipient or default_chat_id.');
@@ -98,9 +115,17 @@ final class TelegramMessageTransport extends AbstractHttpMessageTransport implem
 					$payload = [
 						'chat_id' => $chatId,
 						'text' => $text,
-						'disable_notification' => $this->readBool($settings, 'disable_notification', false),
+						'disable_notification' => $this->readBool(
+							$settings,
+							'disable_notification',
+							false
+						),
 						'link_preview_options' => [
-							'is_disabled' => $this->readBool($settings, 'disable_web_page_preview', false)
+							'is_disabled' => $this->readBool(
+								$settings,
+								'disable_web_page_preview',
+								false
+							)
 						]
 					];
 					if($parseMode !== '') {
@@ -118,10 +143,16 @@ final class TelegramMessageTransport extends AbstractHttpMessageTransport implem
 
 					$json = $response->getJson();
 					if(!$response->isSuccessful() || !is_array($json) || empty($json['ok'])) {
-						return $this->failure($this->getHttpError($response, 'Telegram rejected the message.'), [
-							'status_code' => $response->getStatusCode(),
-							'chat_id' => $chatId
-						]);
+						return $this->failure(
+							$this->getHttpError(
+								$response,
+								'Telegram rejected the message.'
+							),
+							[
+								'status_code' => $response->getStatusCode(),
+								'chat_id' => $chatId
+							]
+						);
 					}
 
 					$messageId = is_array($json['result'] ?? null) && is_scalar($json['result']['message_id'] ?? null)
@@ -134,11 +165,15 @@ final class TelegramMessageTransport extends AbstractHttpMessageTransport implem
 				}
 			}
 
-			return $this->success('Message sent by Telegram.', $messageIds[0] ?? '', [
-				'transport' => self::getName(),
-				'deliveries' => $deliveries,
-				'message_ids' => $messageIds
-			]);
+			return $this->success(
+				'Message sent by Telegram.',
+				$messageIds[0] ?? '',
+				[
+					'transport' => self::getName(),
+					'deliveries' => $deliveries,
+					'message_ids' => $messageIds
+				]
+			);
 		} catch(Throwable $exception) {
 			return $this->failureFromException('Telegram', $exception);
 		}

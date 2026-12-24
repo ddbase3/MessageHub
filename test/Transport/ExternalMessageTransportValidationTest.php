@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -42,7 +42,18 @@ final class ExternalMessageTransportValidationTest extends TestCase {
 	}
 
 	private function message(bool $recipient = false, string $subject = 'Subject', string $body = 'Body'): Message {
-		return new Message('notice', $subject, $body, '', $recipient ? [new MessageAddress('to', '+49123456789')] : []);
+		return new Message(
+			'notice',
+			$subject,
+			$body,
+			'',
+			$recipient ? [
+				new MessageAddress(
+					'to',
+					'+49123456789'
+				)
+			] : []
+		);
 	}
 
 	public function testEnabledTransportsRejectMissingMandatoryConfigurationBeforeNetworkRequests(): void {
@@ -64,8 +75,14 @@ final class ExternalMessageTransportValidationTest extends TestCase {
 
 	public function testTextTransportsRejectAttachmentsWithoutAttemptingDelivery(): void {
 		$message = $this->message()->withAttachments([new MessageAttachment('/nonexistent/file.txt')]);
-		$classes = [SlackMessageTransport::class, NtfyMessageTransport::class, TelegramMessageTransport::class,
-			TwilioSmsMessageTransport::class, WhatsAppCloudMessageTransport::class, MicrosoftTeamsMessageTransport::class];
+		$classes = [
+			SlackMessageTransport::class,
+			NtfyMessageTransport::class,
+			TelegramMessageTransport::class,
+			TwilioSmsMessageTransport::class,
+			WhatsAppCloudMessageTransport::class,
+			MicrosoftTeamsMessageTransport::class
+		];
 		foreach($classes as $class) {
 			$result = $this->transport($class)->send($message, ['enabled' => true]);
 			self::assertFalse($result->isSuccess(), $class);
@@ -76,8 +93,24 @@ final class ExternalMessageTransportValidationTest extends TestCase {
 	public function testConfiguredSmsAndChatTransportsRequireRecipients(): void {
 		$cases = [
 			[TelegramMessageTransport::class, ['bot_token' => 'token'], 'TO recipient'],
-			[TwilioSmsMessageTransport::class, ['account_sid' => 'account', 'auth_token' => 'secret', 'from_number' => '+4999'], 'TO recipient'],
-			[WhatsAppCloudMessageTransport::class, ['api_version' => 'v22.0', 'phone_number_id' => '123', 'access_token' => 'token'], 'TO recipient']
+			[
+				TwilioSmsMessageTransport::class,
+				[
+					'account_sid' => 'account',
+					'auth_token' => 'secret',
+					'from_number' => '+4999'
+				],
+				'TO recipient'
+			],
+			[
+				WhatsAppCloudMessageTransport::class,
+				[
+					'api_version' => 'v22.0',
+					'phone_number_id' => '123',
+					'access_token' => 'token'
+				],
+				'TO recipient'
+			]
 		];
 		foreach($cases as [$class, $settings, $error]) {
 			$result = $this->transport($class)->send($this->message(), ['enabled' => true] + $settings);
@@ -91,12 +124,35 @@ final class ExternalMessageTransportValidationTest extends TestCase {
 			[SlackMessageTransport::class, ['webhook_url' => 'https://example.test/hook'], false],
 			[NtfyMessageTransport::class, ['default_topic' => 'alerts'], false],
 			[TelegramMessageTransport::class, ['bot_token' => 'token'], true],
-			[TwilioSmsMessageTransport::class, ['account_sid' => 'sid', 'auth_token' => 'token', 'from_number' => '+49001'], true],
-			[WhatsAppCloudMessageTransport::class, ['api_version' => 'v22', 'phone_number_id' => '123', 'access_token' => 'token'], true],
+			[
+				TwilioSmsMessageTransport::class,
+				[
+					'account_sid' => 'sid',
+					'auth_token' => 'token',
+					'from_number' => '+49001'
+				],
+				true
+			],
+			[
+				WhatsAppCloudMessageTransport::class,
+				[
+					'api_version' => 'v22',
+					'phone_number_id' => '123',
+					'access_token' => 'token'
+				],
+				true
+			],
 			[MicrosoftTeamsMessageTransport::class, ['webhook_url' => 'https://example.test/hook'], false]
 		];
 		foreach($cases as [$class, $settings, $recipient]) {
-			$result = $this->transport($class)->send($this->message($recipient, '', ''), ['enabled' => true] + $settings);
+			$result = $this->transport($class)->send(
+				$this->message(
+					$recipient,
+					'',
+					''
+				),
+				['enabled' => true] + $settings
+			);
 			self::assertFalse($result->isSuccess(), $class);
 			self::assertStringContainsString('message text', $result->getMessage(), $class);
 		}
@@ -104,9 +160,14 @@ final class ExternalMessageTransportValidationTest extends TestCase {
 
 	public function testTwilioRequiresSenderAndNtfyRequiresAuthenticationParameters(): void {
 		$twilio = $this->transport(TwilioSmsMessageTransport::class);
-		$result = $twilio->send($this->message(true), [
-			'enabled' => true, 'account_sid' => 'sid', 'auth_token' => 'token'
-		]);
+		$result = $twilio->send(
+			$this->message(true),
+			[
+				'enabled' => true,
+				'account_sid' => 'sid',
+				'auth_token' => 'token'
+			]
+		);
 		self::assertFalse($result->isSuccess());
 		self::assertStringContainsString('from_number or messaging_service_sid', $result->getMessage());
 
@@ -128,7 +189,13 @@ final class ExternalMessageTransportValidationTest extends TestCase {
 		self::assertStringContainsString('from_address', $missingSender->getMessage());
 
 		$sendmail = $this->transport(SendmailMessageTransport::class);
-		$missingBinary = $sendmail->send($this->message(), ['enabled' => true, 'binary_path' => '/this/sendmail/does/not/exist']);
+		$missingBinary = $sendmail->send(
+			$this->message(),
+			[
+				'enabled' => true,
+				'binary_path' => '/this/sendmail/does/not/exist'
+			]
+		);
 		self::assertFalse($missingBinary->isSuccess());
 		self::assertStringContainsString('Sendmail', $missingBinary->getMessage());
 	}

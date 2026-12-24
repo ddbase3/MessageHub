@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of MessageHub for BASE3 Framework.
+ *
+ * MessageHub implements queue-based messaging for BASE3 applications.
+ * It manages templates, retries, deliveries and transport discovery.
+ * Transport-neutral contracts are defined by MessagingFoundation.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/messagehub
+ * https://github.com/ddbase3/MessageHub
+ **********************************************************************/
+
 namespace Base3\MessageHub\Privacy;
 
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
@@ -16,7 +31,9 @@ use RuntimeException;
 use Base3\MessageHub\Service\MessageUserDataService;
 use Base3\MessagingFoundation\Api\IMessageUserDataService;
 
-/** Owner participant for native-account messaging, not an address-matching service. */
+/**
+ * Owner participant for native-account messaging, not an address-matching service.
+ */
 final class MessageHubPrivacyProvider extends AbstractPrivacyProvider {
 
 	private const DATASETS = ['preferences', 'inbox', 'queue', 'delivery'];
@@ -55,14 +72,23 @@ final class MessageHubPrivacyProvider extends AbstractPrivacyProvider {
 
 	public function describe(PrivacySubject $subject): array {
 		$this->account($subject);
-		return [new PrivacyProcessingInformation(
-			'account_messaging',
-			$this->translation->translate('MessageHubPrivacy', 'processing', 'purpose'),
-			['notification_choices', 'verified_destinations', 'inbox', 'queued_messages', 'delivery_history', 'attachment_descriptors'],
-			['native_account', 'message_source', 'notification_preferences'],
-			['authorized_recipient', 'configured_message_transports', 'authorized_operators'],
-			$this->translation->translate('MessageHubPrivacy', 'processing', 'retention')
-		)];
+		return [
+			new PrivacyProcessingInformation(
+				'account_messaging',
+				$this->translation->translate('MessageHubPrivacy', 'processing', 'purpose'),
+				[
+					'notification_choices',
+					'verified_destinations',
+					'inbox',
+					'queued_messages',
+					'delivery_history',
+					'attachment_descriptors'
+				],
+				['native_account', 'message_source', 'notification_preferences'],
+				['authorized_recipient', 'configured_message_transports', 'authorized_operators'],
+				$this->translation->translate('MessageHubPrivacy', 'processing', 'retention')
+			)
+		];
 	}
 
 	public function getCapabilities(PrivacySubject $subject): array {
@@ -83,10 +109,14 @@ final class MessageHubPrivacyProvider extends AbstractPrivacyProvider {
 		$id = $this->account($request->request->subject);
 		$operation = $request->request->operation;
 		if ($operation === PrivacyOperation::INFORMATION) {
-			return new PrivacyProviderResult(PrivacyOutcome::COMPLETE, '', array_map(
-				static fn(PrivacyProcessingInformation $activity): array => get_object_vars($activity),
-				$this->describe($request->request->subject)
-			));
+			return new PrivacyProviderResult(
+				PrivacyOutcome::COMPLETE,
+				'',
+				array_map(
+					static fn(PrivacyProcessingInformation $activity): array => get_object_vars($activity),
+					$this->describe($request->request->subject)
+				)
+			);
 		}
 		if ($id === null || !$this->userData instanceof MessageUserDataService) {
 			return new PrivacyProviderResult(PrivacyOutcome::UNAVAILABLE, 'native_owner_unavailable');
@@ -96,14 +126,20 @@ final class MessageHubPrivacyProvider extends AbstractPrivacyProvider {
 		}
 		$scope = $request->request->parameters['MessageHub'] ?? null;
 		if (!is_array($scope) || $request->cursor !== null) {
-			return new PrivacyProviderResult(PrivacyOutcome::UNSUPPORTED, 'explicit_messaging_scope_required');
+			return new PrivacyProviderResult(
+				PrivacyOutcome::UNSUPPORTED,
+				'explicit_messaging_scope_required'
+			);
 		}
 		if ($operation === PrivacyOperation::RECTIFICATION || $operation === PrivacyOperation::OBJECTION) {
 			$template = $scope['template_id'] ?? null;
 			$channels = $operation === PrivacyOperation::OBJECTION ? [] : ($scope['channels'] ?? null);
 			if (($scope['scope'] ?? '') !== 'notification_choice' || !is_string($template) || $template === ''
 				|| !is_array($channels) || !array_is_list($channels)) {
-				return new PrivacyProviderResult(PrivacyOutcome::UNSUPPORTED, 'notification_choice_scope_required');
+				return new PrivacyProviderResult(
+					PrivacyOutcome::UNSUPPORTED,
+					'notification_choice_scope_required'
+				);
 			}
 			$this->userData->changeChoice($id, $template, $channels);
 			// The selected destination is rechecked by the existing delivery
@@ -142,9 +178,18 @@ final class MessageHubPrivacyProvider extends AbstractPrivacyProvider {
 			$next = ['dataset' => $datasets[$index + 1], 'after' => ''];
 		}
 		if ($next !== null) {
-			return new PrivacyProviderResult(PrivacyOutcome::PARTIAL, 'more_records',
-				array_values($records), [], json_encode($next, JSON_THROW_ON_ERROR));
+			return new PrivacyProviderResult(
+				PrivacyOutcome::PARTIAL,
+				'more_records',
+				array_values($records),
+				[],
+				json_encode($next, JSON_THROW_ON_ERROR)
+			);
 		}
-		return new PrivacyProviderResult(PrivacyOutcome::COMPLETE, 'native_account_projection', array_values($records));
+		return new PrivacyProviderResult(
+			PrivacyOutcome::COMPLETE,
+			'native_account_projection',
+			array_values($records)
+		);
 	}
 }

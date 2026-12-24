@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -39,23 +39,38 @@ final class RemainingTransportClassPathsTest extends TestCase {
 
 	public function testTransportCapabilitiesUseTheActualRuntimeFacilities(): void {
 		$message = new Message('notice', 'Subject', 'Body');
-		self::assertSame(function_exists('stream_socket_client'),
-			$this->transport(SmtpMessageTransport::class)->supports($message));
-		self::assertSame(function_exists('proc_open'),
-			$this->transport(SendmailMessageTransport::class)->supports($message));
-		self::assertSame(function_exists('curl_init'),
-			$this->transport(HttpWebhookMessageTransport::class)->supports($message));
+		self::assertSame(
+			function_exists('stream_socket_client'),
+			$this->transport(SmtpMessageTransport::class)->supports($message)
+		);
+		self::assertSame(
+			function_exists('proc_open'),
+			$this->transport(SendmailMessageTransport::class)->supports($message)
+		);
+		self::assertSame(
+			function_exists('curl_init'),
+			$this->transport(HttpWebhookMessageTransport::class)->supports($message)
+		);
 	}
 
 	public function testTelegramReportsMalformedEndpointThroughItsDeliveryErrorContract(): void {
-		$message = new Message('notice', 'Subject', 'Body', '', [
-			new MessageAddress('to', '12345')
-		]);
-		$result = $this->transport(TelegramMessageTransport::class)->send($message, [
-			'enabled' => true,
-			'api_base_url' => 'invalid-base-url',
-			'bot_token' => 'local-test-token'
-		]);
+		$message = new Message(
+			'notice',
+			'Subject',
+			'Body',
+			'',
+			[
+				new MessageAddress('to', '12345')
+			]
+		);
+		$result = $this->transport(TelegramMessageTransport::class)->send(
+			$message,
+			[
+				'enabled' => true,
+				'api_base_url' => 'invalid-base-url',
+				'bot_token' => 'local-test-token'
+			]
+		);
 
 		self::assertFalse($result->isSuccess());
 		self::assertSame(RuntimeException::class, $result->getDetails()['exception']);
@@ -63,16 +78,25 @@ final class RemainingTransportClassPathsTest extends TestCase {
 	}
 
 	public function testWhatsAppReportsMalformedEndpointThroughItsDeliveryErrorContract(): void {
-		$message = new Message('notice', 'Subject', 'Body', '', [
-			new MessageAddress('to', '+49 (123) 456')
-		]);
-		$result = $this->transport(WhatsAppCloudMessageTransport::class)->send($message, [
-			'enabled' => true,
-			'api_base_url' => 'invalid-base-url',
-			'api_version' => 'v22.0',
-			'phone_number_id' => '123',
-			'access_token' => 'local-test-token'
-		]);
+		$message = new Message(
+			'notice',
+			'Subject',
+			'Body',
+			'',
+			[
+				new MessageAddress('to', '+49 (123) 456')
+			]
+		);
+		$result = $this->transport(WhatsAppCloudMessageTransport::class)->send(
+			$message,
+			[
+				'enabled' => true,
+				'api_base_url' => 'invalid-base-url',
+				'api_version' => 'v22.0',
+				'phone_number_id' => '123',
+				'access_token' => 'local-test-token'
+			]
+		);
 
 		self::assertFalse($result->isSuccess());
 		self::assertSame(RuntimeException::class, $result->getDetails()['exception']);

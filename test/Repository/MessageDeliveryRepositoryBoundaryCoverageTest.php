@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -28,16 +28,28 @@ use PHPUnit\Framework\TestCase;
 
 final class MessageDeliveryRepositoryBoundaryCoverageTest extends TestCase {
 
-	private function database(array &$writes, array &$reads, ?callable $singleRow = null, ?callable $multipleRows = null): IDatabase {
+	private function database(
+		array &$writes,
+		array &$reads,
+		?callable $singleRow = null,
+		?callable $multipleRows = null
+	): IDatabase {
 		$database = $this->createStub(IDatabase::class);
 		$database->method('escape')->willReturnCallback(static fn(string $value): string => addslashes($value));
-		$database->method('singleQuery')->willReturnCallback(static fn(string $sql): ?array =>
-			str_starts_with($sql, 'SHOW ') ? ['present' => true] : ($singleRow !== null ? $singleRow($sql) : null));
+		$database->method('singleQuery')->willReturnCallback(
+			static fn(string $sql): ?array =>
+			str_starts_with(
+				$sql,
+				'SHOW '
+			) ? ['present' => true] : ($singleRow !== null ? $singleRow($sql) : null)
+		);
 		$database->method('nonQuery')->willReturnCallback(static function(string $sql) use (&$writes): void { $writes[] = $sql; });
-		$database->method('multiQuery')->willReturnCallback(static function(string $sql) use (&$reads, $multipleRows): array {
+		$database->method('multiQuery')->willReturnCallback(
+			static function(string $sql) use (&$reads, $multipleRows): array {
 			$reads[] = $sql;
 			return $multipleRows !== null ? $multipleRows($sql) : [];
-		});
+		}
+		);
 		return $database;
 	}
 
@@ -51,20 +63,42 @@ final class MessageDeliveryRepositoryBoundaryCoverageTest extends TestCase {
 		$writes = [];
 		$reads = [];
 		$message = new Message('notice', 'Subject', 'Body');
-		$database = $this->database($writes, $reads,
+		$database = $this->database(
+			$writes,
+			$reads,
 			static fn(string $sql): ?array => [
-				'id' => 'del-1', 'queue_id' => 'q-1', 'type_name' => 'notice',
-				'transport_name' => 'log', 'subject' => 'Subject', 'status' => 'sent',
+				'id' => 'del-1',
+				'queue_id' => 'q-1',
+				'type_name' => 'notice',
+				'transport_name' => 'log',
+				'subject' => 'Subject',
+				'status' => 'sent',
 				'message_json' => (new MessageSerializer())->encode($message),
 				'result_json' => '{"success":true}',
-				'created_at' => '2026-10-01', 'updated_at' => '2026-10-02'
+				'created_at' => '2026-10-01',
+				'updated_at' => '2026-10-02'
 			],
 			static function(string $sql): array {
 				if(str_contains($sql, 'base3_messaging_recipients')) {
-					return [['kind' => 'to', 'address' => 'person@example.test', 'label' => 'Person']];
+					return [
+						[
+							'kind' => 'to',
+							'address' => 'person@example.test',
+							'label' => 'Person'
+						]
+					];
 				}
-				return [['path' => '/tmp/file', 'filename' => 'file', 'mime_type' => 'text/plain', 'inline_flag' => 0, 'content_id' => '']];
-			});
+				return [
+					[
+						'path' => '/tmp/file',
+						'filename' => 'file',
+						'mime_type' => 'text/plain',
+						'inline_flag' => 0,
+						'content_id' => ''
+					]
+				];
+			}
+		);
 		$detail = $this->repository($database)->detail('del-1');
 		self::assertIsArray($detail);
 		self::assertSame('sent', $detail['status']);
@@ -81,11 +115,14 @@ final class MessageDeliveryRepositoryBoundaryCoverageTest extends TestCase {
 		$writes = [];
 		$reads = [];
 		$selected = [];
-		$database = $this->database($writes, $reads,
+		$database = $this->database(
+			$writes,
+			$reads,
 			static function(string $sql) use (&$selected): ?array {
 				$selected[] = $sql;
 				return null;
-			});
+			}
+		);
 		self::assertNull($this->repository($database)->detail("missing'item"));
 		self::assertSame([], $reads);
 		self::assertStringContainsString("WHERE id='missing\\'item'", $selected[count($selected) - 1]);
@@ -96,7 +133,13 @@ final class MessageDeliveryRepositoryBoundaryCoverageTest extends TestCase {
 		$reads = [];
 		$database = $this->database($writes, $reads);
 		$database->method('scalarQuery')->willReturn(null);
-		$result = $this->repository($database)->page(['page' => -5, 'pageSize' => 9999, 'filters' => 'not an array']);
+		$result = $this->repository($database)->page(
+			[
+				'page' => -5,
+				'pageSize' => 9999,
+				'filters' => 'not an array'
+			]
+		);
 		self::assertSame(['rows' => [], 'total' => 0], $result);
 		self::assertStringContainsString('LIMIT 0, 250', $reads[0]);
 		self::assertStringNotContainsString(' WHERE ', $reads[0]);
@@ -107,12 +150,24 @@ final class MessageDeliveryRepositoryBoundaryCoverageTest extends TestCase {
 		$reads = [];
 		$database = $this->database($writes, $reads);
 		$countSql = [];
-		$database->method('scalarQuery')->willReturnCallback(static function(string $sql) use (&$countSql): int {
+		$database->method('scalarQuery')->willReturnCallback(
+			static function(string $sql) use (&$countSql): int {
 			$countSql[] = $sql;
 			return 7;
-		});
-		$result = $this->repository($database)->page(['page' => 4, 'pageSize' => 3,
-			'search' => "  Error's  ", 'filters' => ['status' => ' failed ', 'transport_name' => ' smtp ', 'type_name' => ' mail ']]);
+		}
+		);
+		$result = $this->repository($database)->page(
+			[
+				'page' => 4,
+				'pageSize' => 3,
+				'search' => "  Error's  ",
+				'filters' => [
+					'status' => ' failed ',
+					'transport_name' => ' smtp ',
+					'type_name' => ' mail '
+				]
+			]
+		);
 		self::assertSame(7, $result['total']);
 		self::assertSame([], $result['rows']);
 		self::assertStringContainsString('LIMIT 9, 3', $reads[0]);
@@ -128,7 +183,15 @@ final class MessageDeliveryRepositoryBoundaryCoverageTest extends TestCase {
 		$database = $this->database($writes, $reads);
 		$database->method('listQuery')->willReturn(["old'1", 'old-2']);
 		self::assertSame(2, $this->repository($database)->cleanup(30));
-		$deletes = array_values(array_filter($writes, static fn(string $sql): bool => str_starts_with($sql, 'DELETE')));
+		$deletes = array_values(
+			array_filter(
+				$writes,
+				static fn(string $sql): bool => str_starts_with(
+					$sql,
+					'DELETE'
+				)
+			)
+		);
 		self::assertCount(6, $deletes);
 		foreach(['old\\\'1', 'old-2'] as $i => $id) {
 			self::assertStringContainsString('base3_messaging_recipients', $deletes[$i * 3]);
@@ -143,11 +206,24 @@ final class MessageDeliveryRepositoryBoundaryCoverageTest extends TestCase {
 			$writes = [];
 			$reads = [];
 			$database = $this->database($writes, $reads);
-			$database->method('listQuery')->willReturnCallback(static function(string $sql): array {
+			$database->method('listQuery')->willReturnCallback(
+				static function(string $sql): array {
 				self::fail('Retention is disabled, query should never run: ' . $sql);
-			});
+			}
+			);
 			self::assertSame(0, $this->repository($database)->cleanup($days));
-			self::assertSame([], array_values(array_filter($writes, static fn(string $sql): bool => str_starts_with($sql, 'DELETE'))));
+			self::assertSame(
+				[],
+				array_values(
+					array_filter(
+						$writes,
+						static fn(string $sql): bool => str_starts_with(
+							$sql,
+							'DELETE'
+						)
+					)
+				)
+			);
 		}
 	}
 
@@ -156,7 +232,15 @@ final class MessageDeliveryRepositoryBoundaryCoverageTest extends TestCase {
 		$reads = [];
 		$repository = $this->repository($this->database($writes, $reads));
 		$repository->finish('del-1', new MessageDeliveryResult(false, "token's expired"));
-		$update = array_values(array_filter($writes, static fn(string $sql): bool => str_starts_with($sql, 'UPDATE base3_messaging_deliveries')));
+		$update = array_values(
+			array_filter(
+				$writes,
+				static fn(string $sql): bool => str_starts_with(
+					$sql,
+					'UPDATE base3_messaging_deliveries'
+				)
+			)
+		);
 		self::assertCount(1, $update);
 		self::assertStringContainsString("status='failed'", $update[0]);
 		self::assertStringContainsString("error_message='token\\'s expired'", $update[0]);
@@ -170,7 +254,15 @@ final class MessageDeliveryRepositoryBoundaryCoverageTest extends TestCase {
 		$message = new Message('notice', "Person's notice", 'Body');
 		$queued = new QueuedMessage('q-1', $message, 'log', 'processing', 0, 3);
 		self::assertSame('del-123', $repository->create($queued, $message));
-		$inserts = array_values(array_filter($writes, static fn(string $sql): bool => str_starts_with($sql, 'INSERT')));
+		$inserts = array_values(
+			array_filter(
+				$writes,
+				static fn(string $sql): bool => str_starts_with(
+					$sql,
+					'INSERT'
+				)
+			)
+		);
 		self::assertCount(1, $inserts);
 		self::assertStringContainsString("Person\\'s notice", $inserts[0]);
 	}

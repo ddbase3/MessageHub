@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -35,12 +35,14 @@ final class HttpWebhookMessageTransport extends AbstractHttpMessageTransport imp
 	}
 
 	public function getSettingsSummary(array $settings = []): string {
-		return $this->createSummary([
-			'Method: ' . strtoupper($this->readString($settings, 'method', 'POST')),
-			'Endpoint: ' . ($this->hasConfiguredValue($settings['endpoint'] ?? null) ? 'configured' : 'not configured'),
-			'Content: ' . strtolower($this->readString($settings, 'content_type', 'json')),
-			'Authentication: ' . strtolower($this->readString($settings, 'auth_mode', 'none'))
-		]);
+		return $this->createSummary(
+			[
+				'Method: ' . strtoupper($this->readString($settings, 'method', 'POST')),
+				'Endpoint: ' . ($this->hasConfiguredValue($settings['endpoint'] ?? null) ? 'configured' : 'not configured'),
+				'Content: ' . strtolower($this->readString($settings, 'content_type', 'json')),
+				'Authentication: ' . strtolower($this->readString($settings, 'auth_mode', 'none'))
+			]
+		);
 	}
 
 	public function supports(Message $message, array $settings = []): bool {
@@ -69,12 +71,25 @@ final class HttpWebhookMessageTransport extends AbstractHttpMessageTransport imp
 			$statusCode = $response->getStatusCode();
 
 			if($statusCode < $minimumStatus || $statusCode > $maximumStatus) {
-				return $this->failure($this->getHttpError($response, 'HTTP webhook rejected the message.'), [
-					'status_code' => $statusCode
-				]);
+				return $this->failure(
+					$this->getHttpError(
+						$response,
+						'HTTP webhook rejected the message.'
+					),
+					[
+						'status_code' => $statusCode
+					]
+				);
 			}
 
-			$externalId = $this->readResponseValue($response, $this->readString($settings, 'response_id_path', ''));
+			$externalId = $this->readResponseValue(
+				$response,
+				$this->readString(
+					$settings,
+					'response_id_path',
+					''
+				)
+			);
 
 			$details = [
 				'transport' => self::getName(),
@@ -219,16 +234,19 @@ final class HttpWebhookMessageTransport extends AbstractHttpMessageTransport imp
 			return $value;
 		}
 
-		return strtr($value, [
-			'{{type_name}}' => $message->getTypeName(),
-			'{{subject}}' => $message->getSubject(),
-			'{{body_text}}' => $message->getBodyText(),
-			'{{body_html}}' => $message->getBodyHtml(),
-			'{{from_address}}' => $message->getFromAddress(),
-			'{{from_name}}' => $message->getFromName(),
-			'{{reply_to_address}}' => $message->getReplyToAddress(),
-			'{{reply_to_name}}' => $message->getReplyToName()
-		]);
+		return strtr(
+			$value,
+			[
+				'{{type_name}}' => $message->getTypeName(),
+				'{{subject}}' => $message->getSubject(),
+				'{{body_text}}' => $message->getBodyText(),
+				'{{body_html}}' => $message->getBodyHtml(),
+				'{{from_address}}' => $message->getFromAddress(),
+				'{{from_name}}' => $message->getFromName(),
+				'{{reply_to_address}}' => $message->getReplyToAddress(),
+				'{{reply_to_name}}' => $message->getReplyToName()
+			]
+		);
 	}
 
 	private function readResponseValue(HttpResponse $response, string $path): string {

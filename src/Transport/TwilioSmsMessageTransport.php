@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -41,11 +41,13 @@ final class TwilioSmsMessageTransport extends AbstractHttpMessageTransport imple
 			$sender = 'From: ' . ($this->readString($settings, 'from_number', '') ?: 'not configured');
 		}
 
-		return $this->createSummary([
-			'Account SID: ' . ($this->readString($settings, 'account_sid', '') ?: 'not configured'),
-			'Auth token: ' . ($this->hasConfiguredValue($settings['auth_token'] ?? null) ? 'configured' : 'not configured'),
-			$sender
-		]);
+		return $this->createSummary(
+			[
+				'Account SID: ' . ($this->readString($settings, 'account_sid', '') ?: 'not configured'),
+				'Auth token: ' . ($this->hasConfiguredValue($settings['auth_token'] ?? null) ? 'configured' : 'not configured'),
+				$sender
+			]
+		);
 	}
 
 	public function personalDestination(): string { return 'phone'; }
@@ -106,16 +108,42 @@ final class TwilioSmsMessageTransport extends AbstractHttpMessageTransport imple
 					$payload['StatusCallback'] = $statusCallback;
 				}
 
-				$response = $this->request('POST', $endpoint, [
-					'Authorization' => 'Basic ' . base64_encode($accountSid . ':' . $authToken),
-					'Content-Type' => 'application/x-www-form-urlencoded; charset=UTF-8'
-				], http_build_query($payload, '', '&', PHP_QUERY_RFC3986), $this->readInt($settings, 'timeout', 20), $this->readBool($settings, 'verify_tls', true));
+				$response = $this->request(
+					'POST',
+					$endpoint,
+					[
+						'Authorization' => 'Basic ' . base64_encode($accountSid . ':' . $authToken),
+						'Content-Type' => 'application/x-www-form-urlencoded; charset=UTF-8'
+					],
+					http_build_query(
+						$payload,
+						'',
+						'&',
+						PHP_QUERY_RFC3986
+					),
+					$this->readInt(
+						$settings,
+						'timeout',
+						20
+					),
+					$this->readBool(
+						$settings,
+						'verify_tls',
+						true
+					)
+				);
 
 				if(!$response->isSuccessful()) {
-					return $this->failure($this->getHttpError($response, 'Twilio rejected the SMS.'), [
-						'status_code' => $response->getStatusCode(),
-						'recipient' => $recipient->getAddress()
-					]);
+					return $this->failure(
+						$this->getHttpError(
+							$response,
+							'Twilio rejected the SMS.'
+						),
+						[
+							'status_code' => $response->getStatusCode(),
+							'recipient' => $recipient->getAddress()
+						]
+					);
 				}
 
 				$json = $response->getJson();
@@ -125,11 +153,15 @@ final class TwilioSmsMessageTransport extends AbstractHttpMessageTransport imple
 				}
 			}
 
-			return $this->success('Message sent by Twilio SMS.', $messageSids[0] ?? '', [
-				'transport' => self::getName(),
-				'deliveries' => count($recipients),
-				'message_sids' => $messageSids
-			]);
+			return $this->success(
+				'Message sent by Twilio SMS.',
+				$messageSids[0] ?? '',
+				[
+					'transport' => self::getName(),
+					'deliveries' => count($recipients),
+					'message_sids' => $messageSids
+				]
+			);
 		} catch(Throwable $exception) {
 			return $this->failureFromException('Twilio SMS', $exception);
 		}

@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -34,12 +34,22 @@ final class WhatsAppCloudMessageTransport extends AbstractHttpMessageTransport i
 	}
 
 	public function getSettingsSummary(array $settings = []): string {
-		return $this->createSummary([
-			'API version: ' . ($this->readString($settings, 'api_version', '') ?: 'not configured'),
-			'Phone number ID: ' . ($this->readString($settings, 'phone_number_id', '') ?: 'not configured'),
-			'Access token: ' . ($this->hasConfiguredValue($settings['access_token'] ?? null) ? 'configured' : 'not configured'),
-			$this->readBool($settings, 'preview_url', false) ? 'Link preview enabled' : 'Link preview disabled'
-		]);
+		return $this->createSummary(
+			[
+				'API version: ' . ($this->readString($settings, 'api_version', '') ?: 'not configured'),
+				'Phone number ID: ' . ($this->readString(
+					$settings,
+					'phone_number_id',
+					''
+				) ?: 'not configured'),
+				'Access token: ' . ($this->hasConfiguredValue($settings['access_token'] ?? null) ? 'configured' : 'not configured'),
+				$this->readBool(
+					$settings,
+					'preview_url',
+					false
+				) ? 'Link preview enabled' : 'Link preview disabled'
+			]
+		);
 	}
 
 	public function personalDestination(): string { return 'phone'; }
@@ -91,24 +101,49 @@ final class WhatsAppCloudMessageTransport extends AbstractHttpMessageTransport i
 				}
 
 				foreach($textParts as $text) {
-					$response = $this->requestJson('POST', $endpoint, [
-						'messaging_product' => 'whatsapp',
-						'recipient_type' => 'individual',
-						'to' => $address,
-						'type' => 'text',
-						'text' => [
-							'preview_url' => $this->readBool($settings, 'preview_url', false),
-							'body' => $text
-						]
-					], [
-						'Authorization' => 'Bearer ' . $accessToken
-					], $this->readInt($settings, 'timeout', 20), $this->readBool($settings, 'verify_tls', true));
+					$response = $this->requestJson(
+						'POST',
+						$endpoint,
+						[
+							'messaging_product' => 'whatsapp',
+							'recipient_type' => 'individual',
+							'to' => $address,
+							'type' => 'text',
+							'text' => [
+								'preview_url' => $this->readBool(
+									$settings,
+									'preview_url',
+									false
+								),
+								'body' => $text
+							]
+						],
+						[
+							'Authorization' => 'Bearer ' . $accessToken
+						],
+						$this->readInt(
+							$settings,
+							'timeout',
+							20
+						),
+						$this->readBool(
+							$settings,
+							'verify_tls',
+							true
+						)
+					);
 
 					if(!$response->isSuccessful()) {
-						return $this->failure($this->getHttpError($response, 'WhatsApp Cloud API rejected the message.'), [
-							'status_code' => $response->getStatusCode(),
-							'recipient' => $address
-						]);
+						return $this->failure(
+							$this->getHttpError(
+								$response,
+								'WhatsApp Cloud API rejected the message.'
+							),
+							[
+								'status_code' => $response->getStatusCode(),
+								'recipient' => $address
+							]
+						);
 					}
 
 					$json = $response->getJson();
@@ -130,11 +165,15 @@ final class WhatsAppCloudMessageTransport extends AbstractHttpMessageTransport i
 				return $this->failure('WhatsApp Cloud API found no usable recipient address.');
 			}
 
-			return $this->success('Message sent by WhatsApp Cloud API.', $messageIds[0] ?? '', [
-				'transport' => self::getName(),
-				'deliveries' => $deliveries,
-				'message_ids' => $messageIds
-			]);
+			return $this->success(
+				'Message sent by WhatsApp Cloud API.',
+				$messageIds[0] ?? '',
+				[
+					'transport' => self::getName(),
+					'deliveries' => $deliveries,
+					'message_ids' => $messageIds
+				]
+			);
 		} catch(Throwable $exception) {
 			return $this->failureFromException('WhatsApp Cloud API', $exception);
 		}
@@ -147,7 +186,10 @@ final class WhatsAppCloudMessageTransport extends AbstractHttpMessageTransport i
 				'verified_destinations' => ['type' => 'string'],
 				'enabled' => ['type' => 'boolean', 'default' => false],
 				'api_base_url' => ['type' => 'string'],
-				'api_version' => ['type' => 'string', 'description' => 'Meta Graph API version, for example vXX.X'],
+				'api_version' => [
+					'type' => 'string',
+					'description' => 'Meta Graph API version, for example vXX.X'
+				],
 				'phone_number_id' => ['type' => 'string'],
 				'access_token' => ['description' => 'ConfigValue definition or fixed secret'],
 				'preview_url' => ['type' => 'boolean'],

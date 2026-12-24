@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -35,21 +35,28 @@ final class MessageHubJobBoundaryTest extends TestCase {
 	use \Base3\MessageHub\Test\Fixture\NotificationFixture;
 
 	private function worker(IMessageQueueRepository $queue, IConfiguration $configuration): MessageQueueWorkerJob {
-		return new MessageQueueWorkerJob(new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), 
-			$this->createStub(IMessageTransportRegistry::class),
-			$this->createStub(IMessageDeliveryRepository::class),
-			$queue,
-			$this->createStub(IEventManager::class),
-			$this->createStub(ILogger::class)
-		), $configuration);
+		return new MessageQueueWorkerJob(
+			new MessageDeliveryService(
+				$this->preferences(),
+				$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+				$this->createStub(IMessageTransportRegistry::class),
+				$this->createStub(IMessageDeliveryRepository::class),
+				$queue,
+				$this->createStub(IEventManager::class),
+				$this->createStub(ILogger::class)
+			),
+			$configuration
+		);
 	}
 
 	public function testQueueWorkerLoadsConfigurationOnlyOnceForBothAccessors(): void {
 		$configuration = $this->createMock(IConfiguration::class);
-		$configuration->expects(self::once())->method('get')->with('job')->willReturn([
-			'messagequeueworkerjob.active' => '1',
-			'messagequeueworkerjob.priority' => '12'
-		]);
+		$configuration->expects(self::once())->method('get')->with('job')->willReturn(
+			[
+				'messagequeueworkerjob.active' => '1',
+				'messagequeueworkerjob.priority' => '12'
+			]
+		);
 		$job = $this->worker($this->createStub(IMessageQueueRepository::class), $configuration);
 		self::assertTrue($job->isActive());
 		self::assertSame(12, $job->getPriority());
@@ -58,10 +65,12 @@ final class MessageHubJobBoundaryTest extends TestCase {
 
 	public function testQueueWorkerConvertsNonOneActivationToInactive(): void {
 		$configuration = $this->createStub(IConfiguration::class);
-		$configuration->method('get')->willReturn([
-			'messagequeueworkerjob.active' => 'true',
-			'messagequeueworkerjob.priority' => '-4'
-		]);
+		$configuration->method('get')->willReturn(
+			[
+				'messagequeueworkerjob.active' => 'true',
+				'messagequeueworkerjob.priority' => '-4'
+			]
+		);
 		$job = $this->worker($this->createStub(IMessageQueueRepository::class), $configuration);
 		self::assertFalse($job->isActive());
 		self::assertSame(-4, $job->getPriority());
@@ -77,10 +86,12 @@ final class MessageHubJobBoundaryTest extends TestCase {
 
 	public function testCleanupCachesJobConfigurationAcrossChecks(): void {
 		$configuration = $this->createMock(IConfiguration::class);
-		$configuration->expects(self::once())->method('get')->with('job')->willReturn([
-			'messagedeliverycleanupjob.active' => 1,
-			'messagedeliverycleanupjob.priority' => 13
-		]);
+		$configuration->expects(self::once())->method('get')->with('job')->willReturn(
+			[
+				'messagedeliverycleanupjob.active' => 1,
+				'messagedeliverycleanupjob.priority' => 13
+			]
+		);
 		$job = new MessageDeliveryCleanupJob(
 			$this->createStub(IMessageDeliveryRepository::class),
 			$this->createStub(ISettingsStore::class),
@@ -103,8 +114,11 @@ final class MessageHubJobBoundaryTest extends TestCase {
 	public function testCleanupPropagatesRepositoryFailureWithoutInventingSuccess(): void {
 		$delivery = $this->createStub(IMessageDeliveryRepository::class);
 		$delivery->method('cleanup')->willThrowException(new RuntimeException('retention store unavailable'));
-		$job = new MessageDeliveryCleanupJob($delivery,
-			$this->createStub(ISettingsStore::class), $this->createStub(IConfiguration::class));
+		$job = new MessageDeliveryCleanupJob(
+			$delivery,
+			$this->createStub(ISettingsStore::class),
+			$this->createStub(IConfiguration::class)
+		);
 		$this->expectException(RuntimeException::class);
 		$this->expectExceptionMessage('retention store unavailable');
 		$job->go();

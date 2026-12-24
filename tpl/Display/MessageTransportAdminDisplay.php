@@ -1,4 +1,20 @@
 <?php
+
+/***********************************************************************
+ * This file is part of MessageHub for BASE3 Framework.
+ *
+ * MessageHub implements queue-based messaging for BASE3 applications.
+ * It manages templates, retries, deliveries and transport discovery.
+ * Transport-neutral contracts are defined by MessagingFoundation.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/messagehub
+ * https://github.com/ddbase3/MessageHub
+ **********************************************************************/
+
 $resolve = $this->_['resolve'];
 $modularGridCssUrl = (string) $resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css');
 $modularGridJsUrl = (string) $resolve('plugin/ClientStack/assets/modulargrid/index.js');
@@ -7,7 +23,10 @@ $modularDialogJsUrl = (string) $resolve('plugin/ClientStack/assets/modulardialog
 $serviceUrl = (string) $this->_['service'];
 $rootId = 'messagehub_transport_' . bin2hex(random_bytes(8));
 $transferUrl = (string)$resolve('plugin/MessageHub/assets/message-grid-transfer.js');
-$json = static fn($value): string => json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+$json = static fn($value): string => json_encode(
+	$value,
+	JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR
+);
 $translations = is_array($this->_['translations'] ?? null) ? $this->_['translations'] : [];
 $gridStrings = is_array($this->_['grid_strings'] ?? null) ? $this->_['grid_strings'] : [];
 $dialogStrings = is_array($this->_['dialog_strings'] ?? null) ? $this->_['dialog_strings'] : [];
@@ -73,7 +92,12 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		<input type="hidden" id="messagehub-transport-settings-name" />
 		<div class="messagehub-form-row-inline">
 			<label class="messagehub-form-row">
-				<span class="messagehub-form-label"><?php echo $e($t('transport', 'Transport')); ?></span>
+				<span class="messagehub-form-label"><?php echo $e(
+					$t(
+						'transport',
+						'Transport'
+					)
+				); ?></span>
 				<input type="text" id="messagehub-transport-settings-label" class="messagehub-form-input" readonly />
 			</label>
 			<label class="messagehub-form-row">
@@ -96,8 +120,14 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	const MODULAR_DIALOG_URL = <?php echo json_encode($modularDialogJsUrl, JSON_UNESCAPED_SLASHES); ?>;
 	const I18N = <?php echo json_encode($translations, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
 	const GRID_STRINGS = <?php echo json_encode($gridStrings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
-	const DIALOG_STRINGS = <?php echo json_encode($dialogStrings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
-	const SCHEMA_I18N = <?php echo json_encode($schemaTranslations, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
+	const DIALOG_STRINGS = <?php echo json_encode(
+		$dialogStrings,
+		JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+	); ?>;
+	const SCHEMA_I18N = <?php echo json_encode(
+		$schemaTranslations,
+		JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+	); ?>;
 	const BATCH_SIZE = 50;
 	let grid = null;
 	let settingsDialog = null;

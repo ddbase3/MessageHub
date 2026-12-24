@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -38,8 +38,16 @@ final class MessageTemplateAdminDisplay implements IDisplay {
 	use MessageGridTrait;
 
 	private const EXPORT_FIELDS = [
-		'id', 'type_name', 'label', 'description', 'enabled', 'default_transport',
-		'allowed_transports', 'default_transports', 'languages', 'placeholders'
+		'id',
+		'type_name',
+		'label',
+		'description',
+		'enabled',
+		'default_transport',
+		'allowed_transports',
+		'default_transports',
+		'languages',
+		'placeholders'
 	];
 
 	public function __construct(
@@ -66,10 +74,12 @@ final class MessageTemplateAdminDisplay implements IDisplay {
 			: 'Message template administration.';
 	}
 	public function getOutput(string $out = 'html', bool $final = false): string {
-		if (!$this->settingsAuthorization->decide(new AuthorizationRequest(
-			$this->settingsAuthorization->getDefaultAuthority(),
-			Permission::for('feature', \Base3\MessageHub\SettingsTab\MessagetemplateadminSettingsTab::getName())
-		))->isAllowed()) {
+		if (!$this->settingsAuthorization->decide(
+			new AuthorizationRequest(
+				$this->settingsAuthorization->getDefaultAuthority(),
+				Permission::for('feature', \Base3\MessageHub\SettingsTab\MessagetemplateadminSettingsTab::getName())
+			)
+		)->isAllowed()) {
 			http_response_code(403);
 			return '';
 		}
@@ -92,7 +102,15 @@ final class MessageTemplateAdminDisplay implements IDisplay {
 		$this->view->assign('translations', $translations);
 		$this->view->assign('grid_strings', $gridStrings);
 		$this->view->assign('dialog_strings', $dialogStrings);
-		$this->view->assign('service', $this->linkTargetService->getLink(['name' => self::getName(), 'out' => 'json']));
+		$this->view->assign(
+			'service',
+			$this->linkTargetService->getLink(
+				[
+					'name' => self::getName(),
+					'out' => 'json'
+				]
+			)
+		);
 		$this->view->assign('resolve', fn($src) => $this->assetResolver->resolve((string)$src));
 		$this->view->assign('transport_options', $this->getTransportOptions($translations));
 		return $this->view->loadTemplate();
@@ -147,7 +165,9 @@ final class MessageTemplateAdminDisplay implements IDisplay {
 					$existing !== null ? $existing->getScopeType() : 'global',
 					$existing !== null ? $existing->getScopeId() : '',
 					$defaultTransport,
-					(string)($payload['enabled'] ?? '1') === '1', $allowed, $defaults
+					(string)($payload['enabled'] ?? '1') === '1',
+					$allowed,
+					$defaults
 				);
 				$this->templateRepository->save($template);
 				return $this->json(['ok' => true, 'mode' => 'save', 'id' => $id], $final);
@@ -181,7 +201,10 @@ final class MessageTemplateAdminDisplay implements IDisplay {
 				'label' => (string)($translations['transport_label_' . $name] ?? $transport->getLabel()) . ' (' . $name . ')'
 			];
 			if ($option['personal'] !== '') {
-				$option['active'] = filter_var($this->transportRegistry->getTransportSettings($name)['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+				$option['active'] = filter_var(
+					$this->transportRegistry->getTransportSettings($name)['enabled'] ?? false,
+					FILTER_VALIDATE_BOOLEAN
+				);
 			}
 			$options[] = $option;
 		}

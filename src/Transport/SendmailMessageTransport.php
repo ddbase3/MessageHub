@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -36,10 +36,20 @@ final class SendmailMessageTransport extends AbstractMessageTransport implements
 	}
 
 	public function getSettingsSummary(array $settings = []): string {
-		return $this->createSummary([
-			'Binary: ' . $this->readString($settings, 'binary_path', '/usr/sbin/sendmail'),
-			$this->readString($settings, 'from_address', '') !== '' ? 'From: ' . $this->readString($settings, 'from_address', '') : 'Sender from message'
-		]);
+		return $this->createSummary(
+			[
+				'Binary: ' . $this->readString($settings, 'binary_path', '/usr/sbin/sendmail'),
+				$this->readString(
+					$settings,
+					'from_address',
+					''
+				) !== '' ? 'From: ' . $this->readString(
+					$settings,
+					'from_address',
+					''
+				) : 'Sender from message'
+			]
+		);
 	}
 
 	public function personalDestination(): string { return 'email'; }
@@ -79,11 +89,15 @@ final class SendmailMessageTransport extends AbstractMessageTransport implements
 				$command[] = $recipient;
 			}
 
-			$process = proc_open($command, [
-				0 => ['pipe', 'r'],
-				1 => ['pipe', 'w'],
-				2 => ['pipe', 'w']
-			], $pipes);
+			$process = proc_open(
+				$command,
+				[
+					0 => ['pipe', 'r'],
+					1 => ['pipe', 'w'],
+					2 => ['pipe', 'w']
+				],
+				$pipes
+			);
 
 			if(!is_resource($process)) {
 				throw new RuntimeException('Unable to start the sendmail process.');
@@ -101,11 +115,15 @@ final class SendmailMessageTransport extends AbstractMessageTransport implements
 				throw new RuntimeException('Sendmail exited with code ' . $exitCode . ': ' . trim($stderr !== '' ? $stderr : $stdout));
 			}
 
-			return $this->success('Message accepted by sendmail.', '', [
-				'transport' => self::getName(),
-				'binary' => $binary,
-				'recipient_count' => count($mime['recipients'])
-			]);
+			return $this->success(
+				'Message accepted by sendmail.',
+				'',
+				[
+					'transport' => self::getName(),
+					'binary' => $binary,
+					'recipient_count' => count($mime['recipients'])
+				]
+			);
 		} catch(Throwable $exception) {
 			return $this->failureFromException('Sendmail', $exception, ['transport' => self::getName()]);
 		}

@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of MessageHub for BASE3 Framework.
+ *
+ * MessageHub implements queue-based messaging for BASE3 applications.
+ * It manages templates, retries, deliveries and transport discovery.
+ * Transport-neutral contracts are defined by MessagingFoundation.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/messagehub
+ * https://github.com/ddbase3/MessageHub
+ **********************************************************************/
+
 $resolve = $this->_['resolve'];
 $modularGridCssUrl = (string) $resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css');
 $modularGridJsUrl = (string) $resolve('plugin/ClientStack/assets/modulargrid/index.js');
@@ -8,7 +23,10 @@ $modularDialogJsUrl = (string) $resolve('plugin/ClientStack/assets/modulardialog
 $serviceUrl = (string) $this->_['service'];
 $rootId = 'messagehub_variant_' . bin2hex(random_bytes(8));
 $transferUrl = (string)$resolve('plugin/MessageHub/assets/message-grid-transfer.js');
-$json = static fn($value): string => json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+$json = static fn($value): string => json_encode(
+	$value,
+	JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR
+);
 $templateOptions = is_array($this->_['templateOptions'] ?? null) ? $this->_['templateOptions'] : [];
 $languageOptions = is_array($this->_['languageOptions'] ?? null) ? $this->_['languageOptions'] : [];
 $selectedLanguage = (string) ($this->_['selectedLanguage'] ?? 'en');
@@ -91,18 +109,35 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 			<span class="messagehub-form-label"><?php echo $e($t('template', 'Template')); ?></span>
 			<select id="messagehub-variant-template-id" class="messagehub-form-select">
 				<?php foreach($templateOptions as $option): ?>
-					<option value="<?php echo htmlspecialchars((string) $option['value'], ENT_QUOTES); ?>"><?php echo htmlspecialchars((string) $option['label'], ENT_QUOTES); ?></option>
+					<option value="<?php echo htmlspecialchars(
+						(string) $option['value'],
+						ENT_QUOTES
+					); ?>"><?php echo htmlspecialchars(
+						(string) $option['label'],
+						ENT_QUOTES
+					); ?></option>
 				<?php endforeach; ?>
 			</select>
 		</label>
 		<div class="messagehub-variant-options">
 			<div class="messagehub-variant-flags">
 				<label class="messagehub-form-row">
-					<span class="messagehub-form-label"><?php echo $e($t('language', 'Language')); ?></span>
+					<span class="messagehub-form-label"><?php echo $e(
+						$t(
+							'language',
+							'Language'
+						)
+					); ?></span>
 					<select id="messagehub-variant-language" class="messagehub-form-select">
 						<?php foreach($languageOptions as $option): ?>
 							<?php $value = (string) ($option['value'] ?? ''); ?>
-							<option value="<?php echo htmlspecialchars($value, ENT_QUOTES); ?>"<?php echo $value === $selectedLanguage ? ' selected' : ''; ?>><?php echo htmlspecialchars((string) ($option['label'] ?? $value), ENT_QUOTES); ?></option>
+							<option value="<?php echo htmlspecialchars(
+								$value,
+								ENT_QUOTES
+							); ?>"<?php echo $value === $selectedLanguage ? ' selected' : ''; ?>><?php echo htmlspecialchars(
+								(string) ($option['label'] ?? $value),
+								ENT_QUOTES
+							); ?></option>
 						<?php endforeach; ?>
 					</select>
 				</label>
@@ -125,13 +160,23 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 			<input type="text" id="messagehub-variant-subject" class="messagehub-form-input" autocomplete="off" />
 		</label>
 		<label class="messagehub-form-row">
-			<span class="messagehub-form-label"><?php echo $e($t('plain_text_body', 'Plain text body')); ?></span>
+			<span class="messagehub-form-label"><?php echo $e(
+				$t(
+					'plain_text_body',
+					'Plain text body'
+				)
+			); ?></span>
 			<textarea id="messagehub-variant-body-text" class="messagehub-form-textarea messagehub-form-textarea-monospace" spellcheck="false"></textarea>
 		</label>
 		<div class="messagehub-form-row">
 			<span class="messagehub-form-label"><?php echo $e($t('html_body', 'HTML body')); ?></span>
 			<?php echo $bodyHtmlEditor; ?>
-			<span class="messagehub-form-hint"><?php echo $e($t('html_hint', 'HTML is optional. Leave it empty when only plain text should be stored.')); ?></span>
+			<span class="messagehub-form-hint"><?php echo $e(
+				$t(
+					'html_hint',
+					'HTML is optional. Leave it empty when only plain text should be stored.'
+				)
+			); ?></span>
 		</div>
 	</div>
 </div>
@@ -141,16 +186,28 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	const root = document.getElementById(<?= $json($rootId) ?>);
 	if (!root || root.dataset.ready) return;
 	root.dataset.ready = "1";
-	const PLACEHOLDERS = <?= json_encode($this->_['placeholders'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_APOS | JSON_THROW_ON_ERROR) ?>;
+	const PLACEHOLDERS = <?= json_encode(
+		$this->_['placeholders'],
+		JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_HEX_APOS | JSON_THROW_ON_ERROR
+	) ?>;
 	const TEMPLATE_OPTIONS = <?php echo json_encode($templateOptions, JSON_UNESCAPED_SLASHES); ?>;
-	const LANGUAGE_OPTIONS = <?php echo json_encode($languageOptions, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
-	const SELECTED_LANGUAGE = <?php echo json_encode($selectedLanguage, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
+	const LANGUAGE_OPTIONS = <?php echo json_encode(
+		$languageOptions,
+		JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+	); ?>;
+	const SELECTED_LANGUAGE = <?php echo json_encode(
+		$selectedLanguage,
+		JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE
+	); ?>;
 	const ENDPOINT_URL = <?php echo json_encode($serviceUrl, JSON_UNESCAPED_SLASHES); ?>;
 	const MODULAR_GRID_URL = <?php echo json_encode($modularGridJsUrl, JSON_UNESCAPED_SLASHES); ?>;
 	const MODULAR_DIALOG_URL = <?php echo json_encode($modularDialogJsUrl, JSON_UNESCAPED_SLASHES); ?>;
 	const I18N = <?php echo json_encode($translations, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
 	const GRID_STRINGS = <?php echo json_encode($gridStrings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
-	const DIALOG_STRINGS = <?php echo json_encode($dialogStrings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
+	const DIALOG_STRINGS = <?php echo json_encode(
+		$dialogStrings,
+		JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+	); ?>;
 	const BATCH_SIZE = 50;
 	let grid = null;
 	let editorDialog = null;

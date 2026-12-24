@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -33,13 +33,25 @@ final class NullMessageTransportTest extends TestCase {
 		self::assertTrue($result->isSuccess());
 		self::assertSame('manual testing', $result->getDetails()['reason']);
 		self::assertSame('null', $result->getDetails()['transport']);
-		self::assertStringContainsString('Reason: manual testing', $transport->getSettingsSummary(['reason' => 'manual testing']));
+		self::assertStringContainsString(
+			'Reason: manual testing',
+			$transport->getSettingsSummary(['reason' => 'manual testing'])
+		);
 	}
 
 	public function testDisabledTransportFailsWithoutDelivering(): void {
 		$transport = new NullMessageTransport();
 		foreach([false, 'false', 'OFF', 0] as $disabled) {
-			self::assertFalse($transport->send(new Message('t', 's', 'b'), ['enabled' => $disabled])->isSuccess());
+			self::assertFalse(
+				$transport->send(
+					new Message(
+						't',
+						's',
+						'b'
+					),
+					['enabled' => $disabled]
+				)->isSuccess()
+			);
 		}
 	}
 }

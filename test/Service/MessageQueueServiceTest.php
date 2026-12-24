@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -30,14 +30,34 @@ final class MessageQueueServiceTest extends TestCase {
 	public function testEnqueueForwardsArgumentsAndEmitsEvent(): void {
 		$message = new Message('alert', 'Subject', 'Body');
 		$repository = $this->createMock(IMessageQueueRepository::class);
-		$repository->expects(self::once())->method('insert')->with($message, 'log', 5, 123)->willReturn('queue-1');
+		$repository->expects(self::once())->method('insert')->with(
+			$message,
+			'log',
+			5,
+			123
+		)->willReturn('queue-1');
 		$events = $this->createMock(IEventManager::class);
-		$events->expects(self::once())->method('fire')->with(self::callback(function(object $event): bool {
+		$events->expects(self::once())->method('fire')->with(
+			self::callback(
+				function(object $event): bool {
 			self::assertInstanceOf(MessageQueuedEvent::class, $event);
 			self::assertSame('queue-1', $event->getQueueId());
 			return true;
-		}))->willReturn([]);
-		self::assertSame('queue-1', (new MessageQueueService($repository, $events))->enqueue($message, 'log', 5, 123));
+		}
+			)
+		)->willReturn([]);
+		self::assertSame(
+			'queue-1',
+			(new MessageQueueService(
+				$repository,
+				$events
+			))->enqueue(
+				$message,
+				'log',
+				5,
+				123
+			)
+		);
 	}
 
 	public function testEnqueueUsesDefaultArguments(): void {

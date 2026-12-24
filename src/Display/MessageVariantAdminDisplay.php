@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -40,8 +40,15 @@ final class MessageVariantAdminDisplay implements IDisplay {
 	use MessageGridTrait;
 
 	private const EXPORT_FIELDS = [
-		'id', 'template_id', 'type_name', 'language', 'subject',
-		'body_text', 'body_html', 'enabled', 'fallback'
+		'id',
+		'template_id',
+		'type_name',
+		'language',
+		'subject',
+		'body_text',
+		'body_html',
+		'enabled',
+		'fallback'
 	];
 
 	public function __construct(
@@ -71,10 +78,12 @@ final class MessageVariantAdminDisplay implements IDisplay {
 			: 'Message variant administration.';
 	}
 	public function getOutput(string $out = 'html', bool $final = false): string {
-		if (!$this->settingsAuthorization->decide(new AuthorizationRequest(
-			$this->settingsAuthorization->getDefaultAuthority(),
-			Permission::for('feature', \Base3\MessageHub\SettingsTab\MessagevariantadminSettingsTab::getName())
-		))->isAllowed()) {
+		if (!$this->settingsAuthorization->decide(
+			new AuthorizationRequest(
+				$this->settingsAuthorization->getDefaultAuthority(),
+				Permission::for('feature', \Base3\MessageHub\SettingsTab\MessagevariantadminSettingsTab::getName())
+			)
+		)->isAllowed()) {
 			http_response_code(403);
 			return '';
 		}
@@ -100,10 +109,34 @@ final class MessageVariantAdminDisplay implements IDisplay {
 		$this->view->assign('translations', $translations);
 		$this->view->assign('grid_strings', $gridStrings);
 		$this->view->assign('dialog_strings', $dialogStrings);
-		$this->view->assign('service', $this->linkTargetService->getLink(['name' => self::getName(), 'out' => 'json']));
+		$this->view->assign(
+			'service',
+			$this->linkTargetService->getLink(
+				[
+					'name' => self::getName(),
+					'out' => 'json'
+				]
+			)
+		);
 		$this->view->assign('resolve', fn($src) => $this->assetResolver->resolve((string)$src));
-		$this->view->assign('placeholders', array_column($this->configuration->summaries(), 'placeholders', 'name'));
-		$this->view->assign('templateOptions', array_map(fn($tpl) => ['value' => $tpl->getId(), 'label' => $tpl->getTypeName() . ' - ' . $tpl->getLabel()], $this->templateRepository->listAll()));
+		$this->view->assign(
+			'placeholders',
+			array_column(
+				$this->configuration->summaries(),
+				'placeholders',
+				'name'
+			)
+		);
+		$this->view->assign(
+			'templateOptions',
+			array_map(
+				fn($tpl) => [
+					'value' => $tpl->getId(),
+					'label' => $tpl->getTypeName() . ' - ' . $tpl->getLabel()
+				],
+				$this->templateRepository->listAll()
+			)
+		);
 		$this->view->assign('languageOptions', $languageOptions);
 		$this->view->assign('selectedLanguage', $this->getSelectedLanguage($languageOptions));
 		$this->view->assign('bodyHtmlEditor', $bodyHtmlEditor);
@@ -116,15 +149,17 @@ final class MessageVariantAdminDisplay implements IDisplay {
 			$htmlBodyLabel = 'HTML body';
 		}
 
-		$this->richTextEditorDisplay->setData([
-			'id' => 'messagehub-variant-body-html',
-			'name' => 'body_html',
-			'value' => '',
-			'class' => 'messagehub-form-textarea messagehub-form-textarea-monospace',
-			'rows' => 16,
-			'spellcheck' => false,
-			'aria_label' => $htmlBodyLabel
-		]);
+		$this->richTextEditorDisplay->setData(
+			[
+				'id' => 'messagehub-variant-body-html',
+				'name' => 'body_html',
+				'value' => '',
+				'class' => 'messagehub-form-textarea messagehub-form-textarea-monospace',
+				'rows' => 16,
+				'spellcheck' => false,
+				'aria_label' => $htmlBodyLabel
+			]
+		);
 
 		return $this->richTextEditorDisplay->getOutput('html', false);
 	}
@@ -151,7 +186,13 @@ final class MessageVariantAdminDisplay implements IDisplay {
 				$fallback = (string)($payload['fallback'] ?? '0') === '1';
 
 				if($fallback && !$enabled) {
-					return $this->json(['ok' => false, 'error' => 'A fallback variant must be enabled.'], $final);
+					return $this->json(
+						[
+							'ok' => false,
+							'error' => 'A fallback variant must be enabled.'
+						],
+						$final
+					);
 				}
 
 				$variant = new MessageVariant(

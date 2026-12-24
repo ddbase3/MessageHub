@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of MessageHub for BASE3 Framework.
+ *
+ * MessageHub implements queue-based messaging for BASE3 applications.
+ * It manages templates, retries, deliveries and transport discovery.
+ * Transport-neutral contracts are defined by MessagingFoundation.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/messagehub
+ * https://github.com/ddbase3/MessageHub
+ **********************************************************************/
+
 namespace Base3\MessageHub\Repository;
 
 use Base3\CoreFoundation\Database\Api\IDatabase;
@@ -36,10 +51,24 @@ final class DatabaseMessageInbox implements IUnreadMessageCount {
 			throw new RuntimeException('Unsupported inbox delivery.');
 		}
 		$this->database->connect();
-		$values = [$id, $meta['notification_user']['owner'], $message->getTypeName(), $message->getSubject(),
-			$message->getBodyText() !== '' ? $message->getBodyText() : strip_tags($message->getBodyHtml()), $this->now()];
-		$this->database->nonQuery('INSERT INTO base3_messaging_inbox (queue_id, owner_key, type_name, subject, body_text, received_at) VALUES ('
-			. implode(',', array_map($this->quote(...), $values)) . ') ON DUPLICATE KEY UPDATE queue_id=queue_id');
+		$values = [
+			$id,
+			$meta['notification_user']['owner'],
+			$message->getTypeName(),
+			$message->getSubject(),
+			$message->getBodyText() !== '' ? $message->getBodyText() : strip_tags($message->getBodyHtml()),
+			$this->now()
+		];
+		$this->database->nonQuery(
+			'INSERT INTO base3_messaging_inbox (queue_id, owner_key, type_name, subject, body_text, received_at) VALUES ('
+			. implode(
+				',',
+				array_map(
+					$this->quote(...),
+					$values
+				)
+			) . ') ON DUPLICATE KEY UPDATE queue_id=queue_id'
+		);
 		$this->check();
 	}
 
@@ -57,15 +86,19 @@ final class DatabaseMessageInbox implements IUnreadMessageCount {
 		}
 		$this->database->connect();
 		$where = 'owner_key=' . $this->quote($ownerKey);
-		$rows = $this->database->multiQuery('SELECT queue_id, type_name, subject, body_text, received_at, read_at, archived FROM base3_messaging_inbox WHERE '
-			. $where . ' AND queue_id>' . $this->quote($after) . ' ORDER BY queue_id ASC LIMIT ' . $limit);
+		$rows = $this->database->multiQuery(
+			'SELECT queue_id, type_name, subject, body_text, received_at, read_at, archived FROM base3_messaging_inbox WHERE '
+			. $where . ' AND queue_id>' . $this->quote($after) . ' ORDER BY queue_id ASC LIMIT ' . $limit
+		);
 		if ($this->database->isError()) {
 			throw new \RuntimeException('Messaging privacy read failed.');
 		}
 		return $rows;
 	}
 
-	/** Called by the account erasure operation, not by a user-facing action. */
+	/**
+	 * Called by the account erasure operation, not by a user-facing action.
+	 */
 	public function eraseForOwner(string $ownerKey): void {
 		$this->database->connect();
 		$this->database->nonQuery('DELETE FROM base3_messaging_inbox WHERE owner_key=' . $this->quote($ownerKey));
@@ -73,8 +106,10 @@ final class DatabaseMessageInbox implements IUnreadMessageCount {
 	}
 
 	public function unread(): int {
-		$count = $this->database->scalarQuery('SELECT COUNT(*) FROM base3_messaging_inbox WHERE '
-			. $this->scope() . ' AND archived=0 AND read_at IS NULL');
+		$count = $this->database->scalarQuery(
+			'SELECT COUNT(*) FROM base3_messaging_inbox WHERE '
+			. $this->scope() . ' AND archived=0 AND read_at IS NULL'
+		);
 		$this->check();
 		return (int)$count;
 	}
@@ -83,7 +118,13 @@ final class DatabaseMessageInbox implements IUnreadMessageCount {
 		$where = $this->scope();
 		$folder = $request['filters']['folder'] ?? '';
 		if (isset($request['ids'])) {
-			$where .= ' AND queue_id IN (' . implode(',', array_map($this->quote(...), $request['ids'])) . ')';
+			$where .= ' AND queue_id IN (' . implode(
+				',',
+				array_map(
+					$this->quote(...),
+					$request['ids']
+				)
+			) . ')';
 		}
 		if (empty($request['allFolders'])) $where .= $folder === 'archive' ? ' AND archived=1' : ' AND archived=0';
 		if ($folder === 'unread') $where .= ' AND read_at IS NULL';
@@ -98,17 +139,30 @@ final class DatabaseMessageInbox implements IUnreadMessageCount {
 		$this->check();
 		[$page, $limit, $offset] = $this->normalizePage($request);
 		$sort = $request['sort'][0] ?? [];
-		$key = in_array($sort['key'] ?? '', ['received_at','type_name','subject','read_at'], true) ? $sort['key'] : 'received_at';
+		$key = in_array(
+			$sort['key'] ?? '',
+			[
+				'received_at',
+				'type_name',
+				'subject',
+				'read_at'
+			],
+			true
+		) ? $sort['key'] : 'received_at';
 		$direction = ($sort['dir'] ?? '') === 'asc' ? ' ASC' : ' DESC';
-		$rows = $this->database->multiQuery('SELECT queue_id AS id,type_name,subject,received_at,read_at,archived FROM base3_messaging_inbox WHERE '
-			. $where . ' ORDER BY ' . $key . $direction . ', queue_id DESC LIMIT ' . $offset . ', ' . $limit);
+		$rows = $this->database->multiQuery(
+			'SELECT queue_id AS id,type_name,subject,received_at,read_at,archived FROM base3_messaging_inbox WHERE '
+			. $where . ' ORDER BY ' . $key . $direction . ', queue_id DESC LIMIT ' . $offset . ', ' . $limit
+		);
 		$this->check();
 		return ['total' => (int)$total, 'rows' => $rows];
 	}
 
 	public function detail(string $id): array {
-		$row = $this->database->singleQuery('SELECT subject,body_text FROM base3_messaging_inbox WHERE '
-			. $this->scope() . ' AND queue_id=' . $this->quote($id));
+		$row = $this->database->singleQuery(
+			'SELECT subject,body_text FROM base3_messaging_inbox WHERE '
+			. $this->scope() . ' AND queue_id=' . $this->quote($id)
+		);
 		$this->check();
 		if (!$row) throw new RuntimeException('Message unavailable.');
 		return $row;

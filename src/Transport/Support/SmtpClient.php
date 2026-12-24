@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -28,7 +28,17 @@ final class SmtpClient {
 	public function send(array $message, array $settings, string $password = ''): array {
 		$host = $this->readString($settings, 'host', $this->readString($settings, 'smtp_host', ''));
 		$port = $this->readInt($settings, 'port', $this->readInt($settings, 'smtp_port', 587));
-		$encryption = strtolower($this->readString($settings, 'encryption', $this->readString($settings, 'smtp_secure', 'starttls')));
+		$encryption = strtolower(
+			$this->readString(
+				$settings,
+				'encryption',
+				$this->readString(
+					$settings,
+					'smtp_secure',
+					'starttls'
+				)
+			)
+		);
 		$timeout = max(1, min($this->readInt($settings, 'timeout', 20), 120));
 		$verifyTls = $this->readBool($settings, 'verify_tls', true);
 		$clientName = $this->readString($settings, 'client_name', gethostname() ?: 'localhost');
@@ -38,14 +48,16 @@ final class SmtpClient {
 		}
 
 		$transport = in_array($encryption, ['ssl', 'smtps'], true) ? 'ssl' : 'tcp';
-		$context = stream_context_create([
-			'ssl' => [
-				'verify_peer' => $verifyTls,
-				'verify_peer_name' => $verifyTls,
-				'peer_name' => $host,
-				'allow_self_signed' => !$verifyTls
+		$context = stream_context_create(
+			[
+				'ssl' => [
+					'verify_peer' => $verifyTls,
+					'verify_peer_name' => $verifyTls,
+					'peer_name' => $host,
+					'allow_self_signed' => !$verifyTls
+				]
 			]
-		]);
+		);
 		$socket = @stream_socket_client(
 			$transport . '://' . $host . ':' . $port,
 			$errorNumber,
@@ -75,7 +87,15 @@ final class SmtpClient {
 			}
 
 			$auth = $this->readBool($settings, 'auth', $this->readBool($settings, 'smtp_auth', true));
-			$username = $this->readString($settings, 'username', $this->readString($settings, 'smtp_username', ''));
+			$username = $this->readString(
+				$settings,
+				'username',
+				$this->readString(
+					$settings,
+					'smtp_username',
+					''
+				)
+			);
 			if($auth) {
 				if($username === '') {
 					throw new RuntimeException('SMTP authentication is enabled but no username is configured.');
@@ -89,7 +109,14 @@ final class SmtpClient {
 
 			foreach($message['recipients'] as $recipient) {
 				try {
-					$this->command($socket, 'RCPT TO:<' . $this->sanitizeCommand($recipient) . '>', [250, 251]);
+					$this->command(
+						$socket,
+						'RCPT TO:<' . $this->sanitizeCommand($recipient) . '>',
+						[
+							250,
+							251
+						]
+					);
 					$accepted[] = $recipient;
 				} catch(RuntimeException $exception) {
 					$rejected[$recipient] = $exception->getMessage();
@@ -101,7 +128,18 @@ final class SmtpClient {
 			}
 
 			$this->command($socket, 'DATA', [354]);
-			$raw = preg_replace('/(?m)^\./', '..', str_replace(["\r\n", "\r"], "\n", $message['raw'])) ?? $message['raw'];
+			$raw = preg_replace(
+				'/(?m)^\./',
+				'..',
+				str_replace(
+					[
+						"\r\n",
+						"\r"
+					],
+					"\n",
+					$message['raw']
+				)
+			) ?? $message['raw'];
 			$raw = str_replace("\n", "\r\n", $raw);
 			fwrite($socket, rtrim($raw, "\r\n") . "\r\n.\r\n");
 			$response = $this->expect($socket, [250]);
@@ -128,7 +166,11 @@ final class SmtpClient {
 		$mode = strtolower($this->readString($settings, 'auth_mode', 'login'));
 
 		if($mode === 'plain') {
-			$this->command($socket, 'AUTH PLAIN ' . base64_encode("\0" . $username . "\0" . $password), [235]);
+			$this->command(
+				$socket,
+				'AUTH PLAIN ' . base64_encode("\0" . $username . "\0" . $password),
+				[235]
+			);
 			return;
 		}
 

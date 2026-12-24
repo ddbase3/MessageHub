@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -34,11 +34,21 @@ final class SlackMessageTransport extends AbstractHttpMessageTransport implement
 	}
 
 	public function getSettingsSummary(array $settings = []): string {
-		return $this->createSummary([
-			'Webhook URL: ' . ($this->hasConfiguredValue($settings['webhook_url'] ?? null) ? 'configured' : 'not configured'),
-			$this->readArray($settings, 'blocks', []) !== [] ? 'Custom blocks configured' : 'Text message',
-			$this->readBool($settings, 'unfurl_links', false) ? 'Link unfurling enabled' : 'Link unfurling disabled'
-		]);
+		return $this->createSummary(
+			[
+				'Webhook URL: ' . ($this->hasConfiguredValue($settings['webhook_url'] ?? null) ? 'configured' : 'not configured'),
+				$this->readArray(
+					$settings,
+					'blocks',
+					[]
+				) !== [] ? 'Custom blocks configured' : 'Text message',
+				$this->readBool(
+					$settings,
+					'unfurl_links',
+					false
+				) ? 'Link unfurling enabled' : 'Link unfurling disabled'
+			]
+		);
 	}
 
 	public function supports(Message $message, array $settings = []): bool {
@@ -84,16 +94,23 @@ final class SlackMessageTransport extends AbstractHttpMessageTransport implement
 			);
 
 			if(!$response->isSuccessful()) {
-				return $this->failure($this->getHttpError($response, 'Slack rejected the message.'), [
-					'status_code' => $response->getStatusCode()
-				]);
+				return $this->failure(
+					$this->getHttpError($response, 'Slack rejected the message.'),
+					[
+						'status_code' => $response->getStatusCode()
+					]
+				);
 			}
 
-			return $this->success('Message sent by Slack.', '', [
-				'transport' => self::getName(),
-				'status_code' => $response->getStatusCode(),
-				'response' => $this->truncate(trim($response->getBody()), 200)
-			]);
+			return $this->success(
+				'Message sent by Slack.',
+				'',
+				[
+					'transport' => self::getName(),
+					'status_code' => $response->getStatusCode(),
+					'response' => $this->truncate(trim($response->getBody()), 200)
+				]
+			);
 		} catch(Throwable $exception) {
 			return $this->failureFromException('Slack', $exception);
 		}

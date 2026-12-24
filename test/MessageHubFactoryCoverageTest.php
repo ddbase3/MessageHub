@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -64,21 +64,33 @@ final class MessageHubFactoryCoverageTest extends TestCase {
 		];
 		$container = $this->createMock(IContainer::class);
 		$container->expects(self::exactly(20))->method('set')->willReturnCallback(
-			static function(string $key, mixed $definition, int $flags) use (&$definitions, $container): IContainer {
+			static function(
+				string $key,
+				mixed $definition,
+				int $flags
+			) use (&$definitions, $container): IContainer {
 				$definitions[$key] = $definition;
 				if ($key === \Base3\MessagingFoundation\Api\IUnreadMessageCount::class) {
 					self::assertSame(IContainer::ALIAS | IContainer::NOOVERWRITE, $flags);
-					self::assertSame(\Base3\MessageHub\Repository\DatabaseMessageInbox::class, $definition);
+					self::assertSame(
+						\Base3\MessageHub\Repository\DatabaseMessageInbox::class,
+						$definition
+					);
 					return $container;
 				}
-				self::assertSame(IContainer::SHARED | ($key === MessageHubPlugin::getName() ? 0 : IContainer::NOOVERWRITE), $flags);
+				self::assertSame(
+					IContainer::SHARED | ($key === MessageHubPlugin::getName() ? 0 : IContainer::NOOVERWRITE),
+					$flags
+				);
 				return $container;
 			}
 		);
-		$container->method('get')->willReturnCallback(static function(string $key) use (&$services): mixed {
+		$container->method('get')->willReturnCallback(
+			static function(string $key) use (&$services): mixed {
 			self::assertArrayHasKey($key, $services);
 			return $services[$key];
-		});
+		}
+		);
 
 		$plugin = new MessageHubPlugin($container);
 		$plugin->init();

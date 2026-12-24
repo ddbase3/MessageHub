@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -40,10 +40,16 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 	}
 
 	private function message(array $addresses = [], string $subject = 'Notice', string $body = 'Body'): Message {
-		return new Message('notice', $subject, $body, '', array_map(
-			static fn(string $address): MessageAddress => new MessageAddress('to', $address),
-			$addresses
-		));
+		return new Message(
+			'notice',
+			$subject,
+			$body,
+			'',
+			array_map(
+				static fn(string $address): MessageAddress => new MessageAddress('to', $address),
+				$addresses
+			)
+		);
 	}
 
 	private function receive($socket): array {
@@ -126,7 +132,14 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 						$response = $headers . $body;
 						$offset = 0;
 						while($offset < strlen($response)) {
-							$written = fwrite($connection, substr($response, $offset, 16384));
+							$written = fwrite(
+								$connection,
+								substr(
+									$response,
+									$offset,
+									16384
+								)
+							);
 							if($written === false || $written === 0) {
 								throw new RuntimeException('Local HTTP fixture failed to write its response.');
 							}
@@ -136,9 +149,21 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 						fclose($connection);
 					}
 				}
-				file_put_contents($statusFile, json_encode(['requests' => $requests], JSON_THROW_ON_ERROR));
+				file_put_contents(
+					$statusFile,
+					json_encode(
+						['requests' => $requests],
+						JSON_THROW_ON_ERROR
+					)
+				);
 			} catch(Throwable $exception) {
-				file_put_contents($statusFile, json_encode(['error' => $exception->getMessage()], JSON_THROW_ON_ERROR));
+				file_put_contents(
+					$statusFile,
+					json_encode(
+						['error' => $exception->getMessage()],
+						JSON_THROW_ON_ERROR
+					)
+				);
 			} finally {
 				fclose($server);
 			}
@@ -172,18 +197,34 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 	}
 
 	public function testWebhookJsonDeliveryAppliesNestedPayloadHeadersAndResponseId(): void {
-		[$result, $requests] = $this->exchange([$this->reply(201, '{"data":{"id":42}}')], function(int $port) {
-			return $this->transport(HttpWebhookMessageTransport::class)->send($this->message(), [
-				'enabled' => true,
-				'endpoint' => 'http://127.0.0.1:' . $port . '/webhook',
-				'method' => 'PUT', 'content_type' => 'json',
-				'headers' => ['X-Test' => ' marker ', '' => 'ignored'],
-				'auth_mode' => 'bearer', 'bearer_token' => 'local-token',
-				'custom_payload' => ['nested' => ['subject' => '{{subject}}', 'type' => '{{type_name}}'], 'count' => 2],
-				'include_message' => false, 'response_id_path' => 'data.id',
-				'include_response_body' => true, 'timeout' => 3
-			]);
-		});
+		[$result, $requests] = $this->exchange(
+			[$this->reply(201, '{"data":{"id":42}}')],
+			function(int $port) {
+			return $this->transport(HttpWebhookMessageTransport::class)->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'endpoint' => 'http://127.0.0.1:' . $port . '/webhook',
+					'method' => 'PUT',
+					'content_type' => 'json',
+					'headers' => ['X-Test' => ' marker ', '' => 'ignored'],
+					'auth_mode' => 'bearer',
+					'bearer_token' => 'local-token',
+					'custom_payload' => [
+						'nested' => [
+							'subject' => '{{subject}}',
+							'type' => '{{type_name}}'
+						],
+						'count' => 2
+					],
+					'include_message' => false,
+					'response_id_path' => 'data.id',
+					'include_response_body' => true,
+					'timeout' => 3
+				]
+			);
+		}
+		);
 
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertSame('42', $result->getExternalId());
@@ -193,30 +234,63 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 		self::assertSame('Bearer local-token', $requests[0]['headers']['authorization']);
 		self::assertSame('marker', $requests[0]['headers']['x-test']);
 		self::assertSame('BASE3-MessageHub/1.0', $requests[0]['headers']['user-agent']);
-		self::assertSame(['nested' => ['subject' => 'Notice', 'type' => 'notice'], 'count' => 2],
-			json_decode($requests[0]['body'], true));
+		self::assertSame(
+			['nested' => ['subject' => 'Notice', 'type' => 'notice'], 'count' => 2],
+			json_decode($requests[0]['body'], true)
+		);
 	}
 
 	public function testWebhookFormAndTextDeliveriesUseTheirActualBodyFormats(): void {
 		foreach(['form', 'text'] as $format) {
-			[$result, $requests] = $this->exchange([$this->reply(200, '{"ok":true}')], function(int $port) use ($format) {
-				return $this->transport(HttpWebhookMessageTransport::class)->send($this->message(), [
-					'enabled' => true, 'endpoint' => 'http://127.0.0.1:' . $port . '/submit',
-					'content_type' => $format, 'method' => 'PATCH',
-					'auth_mode' => 'basic', 'username' => 'local', 'password' => 'password',
-					'custom_payload' => ['subject' => '{{subject}}', 'value' => 5],
-					'include_message' => false, 'text_template' => 'Message: {{subject}}|{{body_text}}'
-				]);
-			});
+			[
+				$result,
+				$requests
+			] = $this->exchange(
+				[
+					$this->reply(
+						200,
+						'{"ok":true}'
+					)
+				],
+				function(int $port) use ($format) {
+				return $this->transport(HttpWebhookMessageTransport::class)->send(
+					$this->message(),
+					[
+						'enabled' => true,
+						'endpoint' => 'http://127.0.0.1:' . $port . '/submit',
+						'content_type' => $format,
+						'method' => 'PATCH',
+						'auth_mode' => 'basic',
+						'username' => 'local',
+						'password' => 'password',
+						'custom_payload' => ['subject' => '{{subject}}', 'value' => 5],
+						'include_message' => false,
+						'text_template' => 'Message: {{subject}}|{{body_text}}'
+					]
+				);
+			}
+			);
 			self::assertTrue($result->isSuccess(), $result->getMessage());
-			self::assertSame('Basic ' . base64_encode('local:password'), $requests[0]['headers']['authorization']);
+			self::assertSame(
+				'Basic ' . base64_encode('local:password'),
+				$requests[0]['headers']['authorization']
+			);
 			self::assertStringStartsWith('PATCH /submit ', $requests[0]['request']);
 			if($format === 'form') {
-				self::assertSame(['subject' => 'Notice', 'value' => '5'], [] + (function() use ($requests): array {
+				self::assertSame(
+					[
+						'subject' => 'Notice',
+						'value' => '5'
+					],
+					[] + (function() use ($requests): array {
 					parse_str($requests[0]['body'], $form);
 					return $form;
-				})());
-				self::assertStringContainsString('application/x-www-form-urlencoded', $requests[0]['headers']['content-type']);
+				})()
+				);
+				self::assertStringContainsString(
+					'application/x-www-form-urlencoded',
+					$requests[0]['headers']['content-type']
+				);
 			} else {
 				self::assertSame('Message: Notice|Body', $requests[0]['body']);
 				self::assertStringContainsString('text/plain', $requests[0]['headers']['content-type']);
@@ -225,35 +299,84 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 	}
 
 	public function testWebhookRejectsProviderErrorAndIgnoresNonScalarResponseId(): void {
-		[$error] = $this->exchange([$this->reply(422, '{"error":{"message":"validation denied"}}')], function(int $port) {
-			return $this->transport(HttpWebhookMessageTransport::class)->send($this->message(), [
-				'enabled' => true, 'endpoint' => 'http://127.0.0.1:' . $port . '/rejected',
-				'expected_status_min' => 200, 'expected_status_max' => 299
-			]);
-		});
+		[$error] = $this->exchange(
+			[
+				$this->reply(
+					422,
+					'{"error":{"message":"validation denied"}}'
+				)
+			],
+			function(int $port) {
+			return $this->transport(HttpWebhookMessageTransport::class)->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'endpoint' => 'http://127.0.0.1:' . $port . '/rejected',
+					'expected_status_min' => 200,
+					'expected_status_max' => 299
+				]
+			);
+		}
+		);
 		self::assertFalse($error->isSuccess());
 		self::assertSame('validation denied', $error->getMessage());
 		self::assertSame(422, $error->getDetails()['status_code']);
 
-		[$result] = $this->exchange([$this->reply(202, '{"data":{"id":{"invalid":true}}}')], function(int $port) {
-			return $this->transport(HttpWebhookMessageTransport::class)->send($this->message(), [
-				'enabled' => true, 'endpoint' => 'http://127.0.0.1:' . $port,
-				'response_id_path' => 'data.id'
-			]);
-		});
+		[$result] = $this->exchange(
+			[
+				$this->reply(
+					202,
+					'{"data":{"id":{"invalid":true}}}'
+				)
+			],
+			function(int $port) {
+			return $this->transport(HttpWebhookMessageTransport::class)->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'endpoint' => 'http://127.0.0.1:' . $port,
+					'response_id_path' => 'data.id'
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess());
 		self::assertSame('', $result->getExternalId());
 	}
 
 	public function testSlackSuccessfulAndRejectedWebhooksUseHttpResponse(): void {
 		foreach([200, 429] as $status) {
-			[$result, $requests] = $this->exchange([$this->reply($status, $status === 200 ? 'ok' : '{"error":"rate limited"}')], function(int $port) {
-				return $this->transport(SlackMessageTransport::class)->send($this->message(), [
-					'enabled' => true, 'webhook_url' => 'http://127.0.0.1:' . $port . '/slack',
-					'unfurl_links' => true, 'unfurl_media' => false,
-					'blocks' => [['type' => 'section', 'text' => ['type' => 'plain_text', 'text' => 'Local']]]
-				]);
-			});
+			[
+				$result,
+				$requests
+			] = $this->exchange(
+				[
+					$this->reply(
+						$status,
+						$status === 200 ? 'ok' : '{"error":"rate limited"}'
+					)
+				],
+				function(int $port) {
+				return $this->transport(SlackMessageTransport::class)->send(
+					$this->message(),
+					[
+						'enabled' => true,
+						'webhook_url' => 'http://127.0.0.1:' . $port . '/slack',
+						'unfurl_links' => true,
+						'unfurl_media' => false,
+						'blocks' => [
+							[
+								'type' => 'section',
+								'text' => [
+									'type' => 'plain_text',
+									'text' => 'Local'
+								]
+							]
+						]
+					]
+				);
+			}
+			);
 			self::assertSame($status === 200, $result->isSuccess());
 			self::assertStringStartsWith('POST /slack ', $requests[0]['request']);
 			$payload = json_decode($requests[0]['body'], true);
@@ -270,12 +393,27 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 
 	public function testTeamsWorkflowAndAdaptiveCardsReachSuccessResponsePath(): void {
 		foreach(['workflow_text', 'adaptive_card'] as $mode) {
-			[$result, $requests] = $this->exchange([$this->reply(200, 'accepted')], function(int $port) use ($mode) {
-				return $this->transport(MicrosoftTeamsMessageTransport::class)->send($this->message(), [
-					'enabled' => true, 'webhook_url' => 'http://127.0.0.1:' . $port . '/teams',
-					'payload_mode' => $mode
-				]);
-			});
+			[
+				$result,
+				$requests
+			] = $this->exchange(
+				[
+					$this->reply(
+						200,
+						'accepted'
+					)
+				],
+				function(int $port) use ($mode) {
+				return $this->transport(MicrosoftTeamsMessageTransport::class)->send(
+					$this->message(),
+					[
+						'enabled' => true,
+						'webhook_url' => 'http://127.0.0.1:' . $port . '/teams',
+						'payload_mode' => $mode
+					]
+				);
+			}
+			);
 			self::assertTrue($result->isSuccess(), $result->getMessage());
 			self::assertSame($mode, $result->getDetails()['payload_mode']);
 			$payload = json_decode($requests[0]['body'], true);
@@ -289,27 +427,45 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 	}
 
 	public function testTeamsFailedWebhookReturnsProviderError(): void {
-		[$result] = $this->exchange([$this->reply(403, '{"message":"not authorized"}')], function(int $port) {
-			return $this->transport(MicrosoftTeamsMessageTransport::class)->send($this->message(), [
-				'enabled' => true, 'webhook_url' => 'http://127.0.0.1:' . $port
-			]);
-		});
+		[$result] = $this->exchange(
+			[$this->reply(403, '{"message":"not authorized"}')],
+			function(int $port) {
+			return $this->transport(MicrosoftTeamsMessageTransport::class)->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'webhook_url' => 'http://127.0.0.1:' . $port
+				]
+			);
+		}
+		);
 		self::assertFalse($result->isSuccess());
 		self::assertSame('not authorized', $result->getMessage());
 	}
 
 	public function testNtfyMultipleTopicsBuildsHeadersAndCollectsIds(): void {
-		[$result, $requests] = $this->exchange([
-			$this->reply(200, '{"id":"one"}'),
-			$this->reply(200, '{"id":"two"}')
-		], function(int $port) {
-			return $this->transport(NtfyMessageTransport::class)->send($this->message([' /ops/ ', 'dev']), [
-				'enabled' => true, 'base_url' => 'http://127.0.0.1:' . $port,
-				'auth_mode' => 'bearer', 'token' => 'local-token',
-				'tags' => ['warning', '', 'active'], 'priority' => 'high',
-				'markdown' => true, 'cache' => false, 'firebase' => false
-			]);
-		});
+		[$result, $requests] = $this->exchange(
+			[
+				$this->reply(200, '{"id":"one"}'),
+				$this->reply(200, '{"id":"two"}')
+			],
+			function(int $port) {
+			return $this->transport(NtfyMessageTransport::class)->send(
+				$this->message([' /ops/ ', 'dev']),
+				[
+					'enabled' => true,
+					'base_url' => 'http://127.0.0.1:' . $port,
+					'auth_mode' => 'bearer',
+					'token' => 'local-token',
+					'tags' => ['warning', '', 'active'],
+					'priority' => 'high',
+					'markdown' => true,
+					'cache' => false,
+					'firebase' => false
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertSame('one', $result->getExternalId());
 		self::assertSame(2, $result->getDetails()['deliveries']);
@@ -324,27 +480,51 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 	}
 
 	public function testNtfyRejectsProviderErrorWithSelectedTopic(): void {
-		[$result] = $this->exchange([$this->reply(503, '{"message":"not available"}')], function(int $port) {
-			return $this->transport(NtfyMessageTransport::class)->send($this->message(), [
-				'enabled' => true, 'base_url' => 'http://127.0.0.1:' . $port,
-				'default_topic' => 'team', 'auth_mode' => 'basic', 'username' => 'user', 'password' => 'secret'
-			]);
-		});
+		[$result] = $this->exchange(
+			[$this->reply(503, '{"message":"not available"}')],
+			function(int $port) {
+			return $this->transport(NtfyMessageTransport::class)->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'base_url' => 'http://127.0.0.1:' . $port,
+					'default_topic' => 'team',
+					'auth_mode' => 'basic',
+					'username' => 'user',
+					'password' => 'secret'
+				]
+			);
+		}
+		);
 		self::assertFalse($result->isSuccess());
 		self::assertSame('not available', $result->getMessage());
 		self::assertSame('team', $result->getDetails()['topic']);
 	}
 
 	public function testTelegramCollectsIdsFromMultipleChatsAndHandlesProviderErrors(): void {
-		[$result, $requests] = $this->exchange([
-			$this->reply(200, '{"ok":true,"result":{"message_id":111}}'),
-			$this->reply(200, '{"ok":true,"result":{"message_id":222}}')
-		], function(int $port) {
-			return $this->transport(TelegramMessageTransport::class)->send($this->message(['chat-one', 'chat-two']), [
-				'enabled' => true, 'api_base_url' => 'http://127.0.0.1:' . $port,
-				'bot_token' => 'local-token', 'parse_mode' => 'HTML', 'disable_notification' => true
-			]);
-		});
+		[$result, $requests] = $this->exchange(
+			[
+				$this->reply(200, '{"ok":true,"result":{"message_id":111}}'),
+				$this->reply(200, '{"ok":true,"result":{"message_id":222}}')
+			],
+			function(int $port) {
+			return $this->transport(TelegramMessageTransport::class)->send(
+				$this->message(
+					[
+						'chat-one',
+						'chat-two'
+					]
+				),
+				[
+					'enabled' => true,
+					'api_base_url' => 'http://127.0.0.1:' . $port,
+					'bot_token' => 'local-token',
+					'parse_mode' => 'HTML',
+					'disable_notification' => true
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertSame('111', $result->getExternalId());
 		self::assertSame([ '111', '222' ], $result->getDetails()['message_ids']);
@@ -353,24 +533,53 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 		self::assertSame('chat-one', json_decode($requests[0]['body'], true)['chat_id']);
 		self::assertSame('HTML', json_decode($requests[1]['body'], true)['parse_mode']);
 
-		[$rejected] = $this->exchange([$this->reply(200, '{"ok":false,"description":"unknown chat"}')], function(int $port) {
-			return $this->transport(TelegramMessageTransport::class)->send($this->message(['chat-one']), [
-				'enabled' => true, 'api_base_url' => 'http://127.0.0.1:' . $port,
-				'bot_token' => 'local-token'
-			]);
-		});
+		[$rejected] = $this->exchange(
+			[
+				$this->reply(
+					200,
+					'{"ok":false,"description":"unknown chat"}'
+				)
+			],
+			function(int $port) {
+			return $this->transport(TelegramMessageTransport::class)->send(
+				$this->message(['chat-one']),
+				[
+					'enabled' => true,
+					'api_base_url' => 'http://127.0.0.1:' . $port,
+					'bot_token' => 'local-token'
+				]
+			);
+		}
+		);
 		self::assertFalse($rejected->isSuccess());
 		self::assertSame('unknown chat', $rejected->getMessage());
 	}
 
 	public function testWhatsAppCloudCollectsIdsAndIgnoresRecipientPunctuation(): void {
-		[$result, $requests] = $this->exchange([$this->reply(200, '{"messages":[{"id":"wa-1"}]}')], function(int $port) {
-			return $this->transport(WhatsAppCloudMessageTransport::class)->send($this->message(['+49 (123) 567']), [
-				'enabled' => true, 'api_base_url' => 'http://127.0.0.1:' . $port,
-				'api_version' => 'v22.0', 'phone_number_id' => 'abc', 'access_token' => 'token',
-				'preview_url' => true
-			]);
-		});
+		[
+			$result,
+			$requests
+		] = $this->exchange(
+			[
+				$this->reply(
+					200,
+					'{"messages":[{"id":"wa-1"}]}'
+				)
+			],
+			function(int $port) {
+			return $this->transport(WhatsAppCloudMessageTransport::class)->send(
+				$this->message(['+49 (123) 567']),
+				[
+					'enabled' => true,
+					'api_base_url' => 'http://127.0.0.1:' . $port,
+					'api_version' => 'v22.0',
+					'phone_number_id' => 'abc',
+					'access_token' => 'token',
+					'preview_url' => true
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertSame('wa-1', $result->getExternalId());
 		self::assertSame(1, $result->getDetails()['deliveries']);
@@ -381,54 +590,107 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 	}
 
 	public function testWhatsAppCloudFailsOnProviderErrorsAndUnusableRecipientAddresses(): void {
-		[$rejected] = $this->exchange([$this->reply(403, '{"error":{"message":"forbidden recipient"}}')], function(int $port) {
-			return $this->transport(WhatsAppCloudMessageTransport::class)->send($this->message(['+49 123']), [
-				'enabled' => true, 'api_base_url' => 'http://127.0.0.1:' . $port,
-				'api_version' => 'v22.0', 'phone_number_id' => 'abc', 'access_token' => 'token'
-			]);
-		});
+		[$rejected] = $this->exchange(
+			[
+				$this->reply(
+					403,
+					'{"error":{"message":"forbidden recipient"}}'
+				)
+			],
+			function(int $port) {
+			return $this->transport(WhatsAppCloudMessageTransport::class)->send(
+				$this->message(['+49 123']),
+				[
+					'enabled' => true,
+					'api_base_url' => 'http://127.0.0.1:' . $port,
+					'api_version' => 'v22.0',
+					'phone_number_id' => 'abc',
+					'access_token' => 'token'
+				]
+			);
+		}
+		);
 		self::assertFalse($rejected->isSuccess());
 		self::assertSame('forbidden recipient', $rejected->getMessage());
 		self::assertSame('49123', $rejected->getDetails()['recipient']);
 
-		$result = $this->transport(WhatsAppCloudMessageTransport::class)->send($this->message(['###']), [
-			'enabled' => true, 'api_version' => 'v22.0', 'phone_number_id' => 'abc', 'access_token' => 'token'
-		]);
+		$result = $this->transport(WhatsAppCloudMessageTransport::class)->send(
+			$this->message(['###']),
+			[
+				'enabled' => true,
+				'api_version' => 'v22.0',
+				'phone_number_id' => 'abc',
+				'access_token' => 'token'
+			]
+		);
 		self::assertFalse($result->isSuccess());
 		self::assertStringContainsString('no usable recipient', $result->getMessage());
 	}
 
 	public function testWebhookMissingJsonPathReturnsEmptyIdWithoutResponseDetails(): void {
-		[$result] = $this->exchange([$this->reply(200, '{"data":{"id":null}}')], function(int $port) {
-			return $this->transport(HttpWebhookMessageTransport::class)->send($this->message(), [
-				'enabled' => true, 'endpoint' => 'http://127.0.0.1:' . $port,
-				'response_id_path' => 'data.unknown'
-			]);
-		});
+		[$result] = $this->exchange(
+			[$this->reply(200, '{"data":{"id":null}}')],
+			function(int $port) {
+			return $this->transport(HttpWebhookMessageTransport::class)->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'endpoint' => 'http://127.0.0.1:' . $port,
+					'response_id_path' => 'data.unknown'
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess());
 		self::assertSame('', $result->getExternalId());
 		self::assertArrayNotHasKey('response', $result->getDetails());
 	}
 
 	public function testSlackAcceptsConfiguredBlocksWithoutText(): void {
-		[$result, $requests] = $this->exchange([$this->reply(200, 'ok')], function(int $port) {
-			return $this->transport(SlackMessageTransport::class)->send($this->message([], '', ''), [
-				'enabled' => true, 'webhook_url' => 'http://127.0.0.1:' . $port,
-				'blocks' => [['type' => 'section', 'text' => ['type' => 'plain_text', 'text' => 'Update']]]
-			]);
-		});
+		[$result, $requests] = $this->exchange(
+			[$this->reply(200, 'ok')],
+			function(int $port) {
+			return $this->transport(SlackMessageTransport::class)->send(
+				$this->message([], '', ''),
+				[
+					'enabled' => true,
+					'webhook_url' => 'http://127.0.0.1:' . $port,
+					'blocks' => [
+						[
+							'type' => 'section',
+							'text' => [
+								'type' => 'plain_text',
+								'text' => 'Update'
+							]
+						]
+					]
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertSame('', json_decode($requests[0]['body'], true)['text']);
 		self::assertCount(1, json_decode($requests[0]['body'], true)['blocks']);
 	}
 
 	public function testTeamsAdaptiveCardUsesPlaceholderWhenMessageIsEmpty(): void {
-		[$result, $requests] = $this->exchange([$this->reply(200, '')], function(int $port) {
-			return $this->transport(MicrosoftTeamsMessageTransport::class)->send($this->message([], '', ''), [
-				'enabled' => true, 'webhook_url' => 'http://127.0.0.1:' . $port,
-				'payload_mode' => 'adaptive_card'
-			]);
-		});
+		[$result, $requests] = $this->exchange(
+			[$this->reply(200, '')],
+			function(int $port) {
+			return $this->transport(MicrosoftTeamsMessageTransport::class)->send(
+				$this->message(
+					[],
+					'',
+					''
+				),
+				[
+					'enabled' => true,
+					'webhook_url' => 'http://127.0.0.1:' . $port,
+					'payload_mode' => 'adaptive_card'
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		$body = json_decode($requests[0]['body'], true)['attachments'][0]['content']['body'];
 		self::assertCount(1, $body);
@@ -436,13 +698,27 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 	}
 
 	public function testNtfyUsesDefaultTopicAndSubjectFallbackForEmptyBody(): void {
-		[$result, $requests] = $this->exchange([$this->reply(200, '{}')], function(int $port) {
-			return $this->transport(NtfyMessageTransport::class)->send($this->message([], 'Only subject', ''), [
-				'enabled' => true, 'base_url' => 'http://127.0.0.1:' . $port,
-				'default_topic' => '/alerts/', 'tags' => 'urgent',
-				'auth_mode' => 'basic', 'username' => 'local', 'password' => 'pw'
-			]);
-		});
+		[$result, $requests] = $this->exchange(
+			[$this->reply(200, '{}')],
+			function(int $port) {
+			return $this->transport(NtfyMessageTransport::class)->send(
+				$this->message(
+					[],
+					'Only subject',
+					''
+				),
+				[
+					'enabled' => true,
+					'base_url' => 'http://127.0.0.1:' . $port,
+					'default_topic' => '/alerts/',
+					'tags' => 'urgent',
+					'auth_mode' => 'basic',
+					'username' => 'local',
+					'password' => 'pw'
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertSame('', $result->getExternalId());
 		self::assertStringStartsWith('POST /alerts ', $requests[0]['request']);
@@ -452,12 +728,28 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 	}
 
 	public function testTelegramDefaultChatCanSucceedWithoutProviderMessageId(): void {
-		[$result, $requests] = $this->exchange([$this->reply(200, '{"ok":true,"result":{}}')], function(int $port) {
-			return $this->transport(TelegramMessageTransport::class)->send($this->message(), [
-				'enabled' => true, 'api_base_url' => 'http://127.0.0.1:' . $port,
-				'bot_token' => 'token', 'default_chat_id' => 'backup-chat'
-			]);
-		});
+		[
+			$result,
+			$requests
+		] = $this->exchange(
+			[
+				$this->reply(
+					200,
+					'{"ok":true,"result":{}}'
+				)
+			],
+			function(int $port) {
+			return $this->transport(TelegramMessageTransport::class)->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'api_base_url' => 'http://127.0.0.1:' . $port,
+					'bot_token' => 'token',
+					'default_chat_id' => 'backup-chat'
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertSame('', $result->getExternalId());
 		self::assertSame([], $result->getDetails()['message_ids']);
@@ -465,12 +757,26 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 	}
 
 	public function testWhatsAppCloudCanSucceedWithoutProviderMessageId(): void {
-		[$result, $requests] = $this->exchange([$this->reply(200, '{"messages":[]}')], function(int $port) {
-			return $this->transport(WhatsAppCloudMessageTransport::class)->send($this->message(['+49 111', 'invalid']), [
-				'enabled' => true, 'api_base_url' => 'http://127.0.0.1:' . $port,
-				'api_version' => 'v22.0', 'phone_number_id' => 'abc', 'access_token' => 'token'
-			]);
-		});
+		[$result, $requests] = $this->exchange(
+			[$this->reply(200, '{"messages":[]}')],
+			function(int $port) {
+			return $this->transport(WhatsAppCloudMessageTransport::class)->send(
+				$this->message(
+					[
+						'+49 111',
+						'invalid'
+					]
+				),
+				[
+					'enabled' => true,
+					'api_base_url' => 'http://127.0.0.1:' . $port,
+					'api_version' => 'v22.0',
+					'phone_number_id' => 'abc',
+					'access_token' => 'token'
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertSame('', $result->getExternalId());
 		self::assertSame([], $result->getDetails()['message_ids']);
@@ -480,14 +786,21 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 
 
 	public function testWebhookUsesDefaultMessagePayloadAndDoesNotInventMissingBearerToken(): void {
-		[$result, $requests] = $this->exchange([$this->reply(200, '{"id":null}')], function(int $port) {
-			return $this->transport(HttpWebhookMessageTransport::class)->send($this->message(), [
-				'enabled' => true,
-				'endpoint' => 'http://127.0.0.1:' . $port . '/payload',
-				'auth_mode' => 'bearer', 'bearer_token' => '',
-				'response_id_path' => 'id'
-			]);
-		});
+		[$result, $requests] = $this->exchange(
+			[$this->reply(200, '{"id":null}')],
+			function(int $port) {
+			return $this->transport(HttpWebhookMessageTransport::class)->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'endpoint' => 'http://127.0.0.1:' . $port . '/payload',
+					'auth_mode' => 'bearer',
+					'bearer_token' => '',
+					'response_id_path' => 'id'
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertSame('', $result->getExternalId());
 		self::assertArrayNotHasKey('authorization', $requests[0]['headers']);
@@ -498,15 +811,21 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 
 	public function testWebhookHonorsExplicitStatusRangeAndTruncatesCapturedResponse(): void {
 		$body = str_repeat('R', 650);
-		[$result] = $this->exchange([$this->reply(302, $body)], function(int $port) {
-			return $this->transport(HttpWebhookMessageTransport::class)->send($this->message(), [
-				'enabled' => true,
-				'endpoint' => 'http://127.0.0.1:' . $port,
-				'expected_status_min' => 300,
-				'expected_status_max' => 399,
-				'include_response_body' => true
-			]);
-		});
+		[$result] = $this->exchange(
+			[$this->reply(302, $body)],
+			function(int $port) {
+			return $this->transport(HttpWebhookMessageTransport::class)->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'endpoint' => 'http://127.0.0.1:' . $port,
+					'expected_status_min' => 300,
+					'expected_status_max' => 399,
+					'include_response_body' => true
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertSame(302, $result->getDetails()['status_code']);
 		self::assertTrue(strlen($result->getDetails()['response']) <= 503);
@@ -517,23 +836,40 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 		if(!function_exists('curl_init')) {
 			self::markTestSkipped('The HTTP transport requires the installed cURL extension.');
 		}
-		$result = $this->transport(HttpWebhookMessageTransport::class)->send($this->message(), [
-			'enabled' => true, 'endpoint' => 'http://127.0.0.1:1/not-contacted', 'method' => 'TRACE'
-		]);
+		$result = $this->transport(HttpWebhookMessageTransport::class)->send(
+			$this->message(),
+			[
+				'enabled' => true,
+				'endpoint' => 'http://127.0.0.1:1/not-contacted',
+				'method' => 'TRACE'
+			]
+		);
 		self::assertFalse($result->isSuccess());
 		self::assertStringContainsString('Unsupported HTTP method', $result->getMessage());
 		self::assertSame(RuntimeException::class, $result->getDetails()['exception']);
 	}
 
 	public function testNtfyDeduplicatesRecipientsAndDoesNotSendDuplicateNotifications(): void {
-		[$result, $requests] = $this->exchange([$this->reply(200, '{}')], function(int $port) {
-			return $this->transport(NtfyMessageTransport::class)->send($this->message([' /updates/ ', 'updates', ' /updates/ ']), [
-				'enabled' => true,
-				'base_url' => 'http://127.0.0.1:' . $port,
-				'tags' => ['hello', 2, '', ['invalid'], 'hello'],
-				'click_url' => 'https://example.test/details'
-			]);
-		});
+		[$result, $requests] = $this->exchange(
+			[$this->reply(200, '{}')],
+			function(int $port) {
+			return $this->transport(NtfyMessageTransport::class)->send(
+				$this->message(
+					[
+						' /updates/ ',
+						'updates',
+						' /updates/ '
+					]
+				),
+				[
+					'enabled' => true,
+					'base_url' => 'http://127.0.0.1:' . $port,
+					'tags' => ['hello', 2, '', ['invalid'], 'hello'],
+					'click_url' => 'https://example.test/details'
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertSame(1, $result->getDetails()['deliveries']);
 		self::assertCount(1, $requests);
@@ -543,14 +879,26 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 	}
 
 	public function testNtfyStopsAtSecondProviderFailureAfterFirstAcceptedTopic(): void {
-		[$result, $requests] = $this->exchange([
-			$this->reply(200, '{"id":"first"}'),
-			$this->reply(429, '{"error":"rate limit"}')
-		], function(int $port) {
-			return $this->transport(NtfyMessageTransport::class)->send($this->message(['first', 'second']), [
-				'enabled' => true, 'base_url' => 'http://127.0.0.1:' . $port
-			]);
-		});
+		[$result, $requests] = $this->exchange(
+			[
+				$this->reply(200, '{"id":"first"}'),
+				$this->reply(429, '{"error":"rate limit"}')
+			],
+			function(int $port) {
+			return $this->transport(NtfyMessageTransport::class)->send(
+				$this->message(
+					[
+						'first',
+						'second'
+					]
+				),
+				[
+					'enabled' => true,
+					'base_url' => 'http://127.0.0.1:' . $port
+				]
+			);
+		}
+		);
 		self::assertFalse($result->isSuccess());
 		self::assertSame('rate limit', $result->getMessage());
 		self::assertSame(429, $result->getDetails()['status_code']);
@@ -559,18 +907,31 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 	}
 
 	public function testTelegramSplitsLongMessagesAndOmittingSubjectIsRespected(): void {
-		[$result, $requests] = $this->exchange([
-			$this->reply(200, '{"ok":true,"result":{"message_id":101}}'),
-			$this->reply(200, '{"ok":true,"result":{"message_id":102}}')
-		], function(int $port) {
-			return $this->transport(TelegramMessageTransport::class)->send($this->message(['primary'], 'Ignored subject', str_repeat('A', 4300)), [
-				'enabled' => true,
-				'api_base_url' => 'http://127.0.0.1:' . $port,
-				'bot_token' => 'token',
-				'include_subject' => false,
-				'disable_web_page_preview' => true
-			]);
-		});
+		[$result, $requests] = $this->exchange(
+			[
+				$this->reply(200, '{"ok":true,"result":{"message_id":101}}'),
+				$this->reply(200, '{"ok":true,"result":{"message_id":102}}')
+			],
+			function(int $port) {
+			return $this->transport(TelegramMessageTransport::class)->send(
+				$this->message(
+					['primary'],
+					'Ignored subject',
+					str_repeat(
+						'A',
+						4300
+					)
+				),
+				[
+					'enabled' => true,
+					'api_base_url' => 'http://127.0.0.1:' . $port,
+					'bot_token' => 'token',
+					'include_subject' => false,
+					'disable_web_page_preview' => true
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertSame(2, $result->getDetails()['deliveries']);
 		self::assertSame(['101', '102'], $result->getDetails()['message_ids']);
@@ -582,19 +943,32 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 	}
 
 	public function testWhatsAppCloudSplitsLongTextAndTracksEachProviderResponse(): void {
-		[$result, $requests] = $this->exchange([
-			$this->reply(200, '{"messages":[{"id":"part-1"}]}'),
-			$this->reply(200, '{"messages":[]}')
-		], function(int $port) {
-			return $this->transport(WhatsAppCloudMessageTransport::class)->send($this->message(['+49 123'], 'Ignored', str_repeat('B', 4100)), [
-				'enabled' => true,
-				'api_base_url' => 'http://127.0.0.1:' . $port,
-				'api_version' => 'v22.0',
-				'phone_number_id' => 'sender',
-				'access_token' => 'token',
-				'include_subject' => false
-			]);
-		});
+		[$result, $requests] = $this->exchange(
+			[
+				$this->reply(200, '{"messages":[{"id":"part-1"}]}'),
+				$this->reply(200, '{"messages":[]}')
+			],
+			function(int $port) {
+			return $this->transport(WhatsAppCloudMessageTransport::class)->send(
+				$this->message(
+					['+49 123'],
+					'Ignored',
+					str_repeat(
+						'B',
+						4100
+					)
+				),
+				[
+					'enabled' => true,
+					'api_base_url' => 'http://127.0.0.1:' . $port,
+					'api_version' => 'v22.0',
+					'phone_number_id' => 'sender',
+					'access_token' => 'token',
+					'include_subject' => false
+				]
+			);
+		}
+		);
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertSame(2, $result->getDetails()['deliveries']);
 		self::assertSame(['part-1'], $result->getDetails()['message_ids']);
@@ -608,13 +982,30 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 			[MicrosoftTeamsMessageTransport::class, 'teams', 300],
 			[SlackMessageTransport::class, 'slack', 200]
 		] as [$class, $path, $limit]) {
-			[$result, $requests] = $this->exchange([$this->reply(200, str_repeat('x', $limit + 120))], function(int $port) use ($class, $path) {
-				return $this->transport($class)->send($this->message([], 'Subject', 'Body'), [
-					'enabled' => true,
-					'webhook_url' => 'http://127.0.0.1:' . $port . '/' . $path,
-					'include_subject' => false
-				]);
-			});
+			[
+				$result,
+				$requests
+			] = $this->exchange(
+				[
+					$this->reply(
+						200,
+						str_repeat(
+							'x',
+							$limit + 120
+						)
+					)
+				],
+				function(int $port) use ($class, $path) {
+				return $this->transport($class)->send(
+					$this->message([], 'Subject', 'Body'),
+					[
+						'enabled' => true,
+						'webhook_url' => 'http://127.0.0.1:' . $port . '/' . $path,
+						'include_subject' => false
+					]
+				);
+			}
+			);
 			self::assertTrue($result->isSuccess(), $result->getMessage());
 			self::assertTrue(strlen($result->getDetails()['response']) <= $limit + 3);
 			self::assertStringStartsWith('POST /' . $path . ' ', $requests[0]['request']);
@@ -625,15 +1016,18 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 
 	public function testLargeHttpResponseIsCappedAndMarkedAsTruncated(): void {
 		require_once __DIR__ . '/../Fixture/HttpMessageTransportProbe.php';
-		[$response, $requests] = $this->exchange([
-			$this->reply(200, str_repeat('z', 1024 * 1024 + 4096))
-		], function(int $port) {
+		[$response, $requests] = $this->exchange(
+			[
+				$this->reply(200, str_repeat('z', 1024 * 1024 + 4096))
+			],
+			function(int $port) {
 			$probe = new \Base3\MessageHub\Test\Fixture\HttpMessageTransportProbe(
 				$this->createStub(IConfigValueResolver::class),
 				$this->createStub(ILogger::class)
 			);
 			return $probe->requestFromFixture('http://127.0.0.1:' . $port . '/large');
-		});
+		}
+		);
 		self::assertSame(200, $response->getStatusCode());
 		self::assertSame(1024 * 1024, strlen($response->getBody()));
 		self::assertSame('1', $response->getHeaders()['x-messagehub-response-truncated']);
@@ -642,14 +1036,20 @@ final class HttpTransportLoopbackCompletionTest extends TestCase {
 	}
 
 	public function testWebhookNonArrayCustomPayloadUsesTheStandardMessagePayload(): void {
-		[$result, $requests] = $this->exchange([$this->reply(200, '{"ok":true}')], function(int $port) {
-			return $this->transport(HttpWebhookMessageTransport::class)->send($this->message(), [
-				'enabled' => true,
-				'endpoint' => 'http://127.0.0.1:' . $port . '/fallback-payload',
-				'content_type' => 'json',
-				'custom_payload' => 'not-an-array'
-			]);
-		});
+		[$result, $requests] = $this->exchange(
+			[$this->reply(200, '{"ok":true}')],
+			function(int $port) {
+			return $this->transport(HttpWebhookMessageTransport::class)->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'endpoint' => 'http://127.0.0.1:' . $port . '/fallback-payload',
+					'content_type' => 'json',
+					'custom_payload' => 'not-an-array'
+				]
+			);
+		}
+		);
 
 		self::assertTrue($result->isSuccess(), $result->getMessage());
 		self::assertStringStartsWith('POST /fallback-payload ', $requests[0]['request']);

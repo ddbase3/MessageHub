@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -29,7 +29,11 @@ final class SettingsMessageTemplateRepository implements IMessageTemplateReposit
 		$this->configuration->saveTemplate($template);
 	}
 
-	public function getByType(string $typeName, string $scopeType = 'global', string $scopeId = ''): ?MessageTemplate {
+	public function getByType(
+		string $typeName,
+		string $scopeType = 'global',
+		string $scopeId = ''
+	): ?MessageTemplate {
 		foreach ($this->listAll() as $template) {
 			if ($template->getTypeName() === $typeName && $template->getScopeType() === $scopeType && $template->getScopeId() === $scopeId) {
 				return $template;
@@ -52,7 +56,13 @@ final class SettingsMessageTemplateRepository implements IMessageTemplateReposit
 	}
 
 	public function page(array $request): array {
-		return $this->configuration->page(array_map($this->rowForAdmin(...), $this->configuration->templates()), $request);
+		return $this->configuration->page(
+			array_map(
+				$this->rowForAdmin(...),
+				$this->configuration->templates()
+			),
+			$request
+		);
 	}
 
 	private function fromRow(array $row): MessageTemplate {

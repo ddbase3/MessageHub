@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of MessageHub for BASE3 Framework.
+ *
+ * MessageHub implements queue-based messaging for BASE3 applications.
+ * It manages templates, retries, deliveries and transport discovery.
+ * Transport-neutral contracts are defined by MessagingFoundation.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/messagehub
+ * https://github.com/ddbase3/MessageHub
+ **********************************************************************/
+
 namespace Base3\MessageHub\Service;
 
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
@@ -42,12 +57,19 @@ final class NotificationPreferences {
 
 	private function allowed(string $feature, ?User $recipient = null): bool {
 		$authority = $this->authorization->getDefaultAuthority();
-		return $this->authorization->decide(new AuthorizationRequest($authority,
-			Permission::for('feature', $feature), subject: $recipient === null ? null :
-			new SubjectReference($authority, 'user', (string)$recipient->id)))->isAllowed();
+		return $this->authorization->decide(
+			new AuthorizationRequest(
+				$authority,
+				Permission::for('feature', $feature),
+				subject: $recipient === null ? null :
+			new SubjectReference($authority, 'user', (string)$recipient->id)
+			)
+		)->isAllowed();
 	}
 
-	/** Stable within the host authority for the entire account lifetime. */
+	/**
+	 * Stable within the host authority for the entire account lifetime.
+	 */
 	public function ownerKey(string $id): string {
 		$authority = $this->authorization->getDefaultAuthority();
 		if (trim($authority) === '' || trim($id) === '' || $id === 'internal') {
@@ -94,7 +116,10 @@ final class NotificationPreferences {
 				$entries = json_decode((string)($settings['verified_destinations'] ?? ''), true);
 				$entry = $entries[(string)$user->id] ?? null;
 				if (is_array($entry) && is_string($entry['address'] ?? null)
-					&& preg_match($kind === 'phone' ? '/^\+[1-9][0-9]{6,14}$/D' : '/^[1-9][0-9]{0,18}$/D', $entry['address'])) {
+					&& preg_match(
+						$kind === 'phone' ? '/^\+[1-9][0-9]{6,14}$/D' : '/^[1-9][0-9]{0,18}$/D',
+						$entry['address']
+					)) {
 					$address = $entry['address'];
 				}
 			}
@@ -103,13 +128,25 @@ final class NotificationPreferences {
 				if ($kind === 'email') $mailChannels[] = $name;
 			}
 		}
-		$record = $this->settings->get(self::GROUP, $this->owner($user), [])['templates'][$template->getId()] ?? [];
+		$record = $this->settings->get(
+			self::GROUP,
+			$this->owner($user),
+			[]
+		)['templates'][$template->getId()] ?? [];
 		$selected = $record['channels'] ?? $defaults;
 		if (!is_array($selected)) {
 			throw new RuntimeException('Invalid personal selection.');
 		}
-		return ['targets' => $targets, 'mail' => $mailChannels, 'defaults' => $defaults, 'custom' => array_key_exists('channels', $record),
-			'selected' => $selected];
+		return [
+			'targets' => $targets,
+			'mail' => $mailChannels,
+			'defaults' => $defaults,
+			'custom' => array_key_exists(
+				'channels',
+				$record
+			),
+			'selected' => $selected
+		];
 	}
 
 	public function rows(): array {
@@ -119,10 +156,21 @@ final class NotificationPreferences {
 			if (!$template->isEnabled() || $template->getScopeType() !== 'global') continue;
 			$options = $this->options($user, $template);
 			$channels = array_keys($options['targets']);
-			$rows[] = ['id' => $template->getId(), 'name' => $template->getTypeName(), 'label' => $template->getLabel(),
-				'channels' => $channels, 'mail' => $options['mail'], 'custom' => $options['custom'],
-				'selected' => $options['custom'] ? $options['selected'] : array_values(array_intersect($options['selected'], $channels)),
-				'defaults' => array_values(array_intersect($options['defaults'], $channels))];
+			$rows[] = [
+				'id' => $template->getId(),
+				'name' => $template->getTypeName(),
+				'label' => $template->getLabel(),
+				'channels' => $channels,
+				'mail' => $options['mail'],
+				'custom' => $options['custom'],
+				'selected' => $options['custom'] ? $options['selected'] : array_values(
+					array_intersect(
+						$options['selected'],
+						$channels
+					)
+				),
+				'defaults' => array_values(array_intersect($options['defaults'], $channels))
+			];
 		}
 		return $rows;
 	}
@@ -206,7 +254,12 @@ final class NotificationPreferences {
 			if (!isset($settings['verified_destinations']) || $settings['verified_destinations'] === '') {
 				continue;
 			}
-			$entries = json_decode((string)$settings['verified_destinations'], true, 512, JSON_THROW_ON_ERROR);
+			$entries = json_decode(
+				(string)$settings['verified_destinations'],
+				true,
+				512,
+				JSON_THROW_ON_ERROR
+			);
 			if (!is_array($entries)) {
 				throw new RuntimeException('Invalid verified destinations.');
 			}
@@ -230,13 +283,20 @@ final class NotificationPreferences {
 		return $records;
 	}
 
-	/** Remove all choices and verified destinations, including disabled transports and removed templates. */
+	/**
+	 * Remove all choices and verified destinations, including disabled transports and removed templates.
+	 */
 	public function eraseUser(string $id): void {
 		$key = $this->ownerKey($id);
 		$updates = [];
 		foreach ($this->settings->getGroup('messaging_transports') as $name => $settings) {
 			if (!isset($settings['verified_destinations']) || $settings['verified_destinations'] === '') continue;
-			$entries = json_decode((string)$settings['verified_destinations'], true, 512, JSON_THROW_ON_ERROR);
+			$entries = json_decode(
+				(string)$settings['verified_destinations'],
+				true,
+				512,
+				JSON_THROW_ON_ERROR
+			);
 			if (!is_array($entries)) throw new RuntimeException('Invalid verified destinations.');
 			if (!array_key_exists($id, $entries)) continue;
 			unset($entries[$id]);
@@ -272,15 +332,29 @@ final class NotificationPreferences {
 		if (isset($metadata['mailing'])) {
 			$marker = $metadata['mailing'];
 			if (!is_array($marker) || !is_string($marker['id'] ?? null) || $marker['id'] !== $message->getTypeName()
-				|| !in_array($marker['mode'] ?? null, ['regular', 'test'], true) || !$this->mailings || !$this->audiences) return false;
+				|| !in_array(
+					$marker['mode'] ?? null,
+					[
+						'regular',
+						'test'
+					],
+					true
+				) || !$this->mailings || !$this->audiences) return false;
 			try {
 				$definition = $this->mailings->definition($marker['id']);
 				$settings = $this->mailings->effective($definition);
 			} catch (\InvalidArgumentException) { return false; }
-			if ($marker['mode'] === 'regular' && !$this->audiences->matchesAudience($user, $settings['audience'])) return false;
+			if ($marker['mode'] === 'regular' && !$this->audiences->matchesAudience(
+				$user,
+				$settings['audience']
+			)) return false;
 		}
 		$recipients = $message->getRecipients();
 		return hash_equals($this->owner($user), $identity['owner']) && count($recipients) === 1
-			&& ($this->destinations($user, $message, false)[$transport] ?? null) === $recipients[0]->getAddress();
+			&& ($this->destinations(
+				$user,
+				$message,
+				false
+			)[$transport] ?? null) === $recipients[0]->getAddress();
 	}
 }

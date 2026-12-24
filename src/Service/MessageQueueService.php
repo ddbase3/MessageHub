@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -38,7 +38,12 @@ final class MessageQueueService implements IMessageQueueService {
 		return $ids;
 	}
 
-	public function enqueue(Message $message, string $transportName = '', int $priority = 100, ?int $notBefore = null): string {
+	public function enqueue(
+		Message $message,
+		string $transportName = '',
+		int $priority = 100,
+		?int $notBefore = null
+	): string {
 		$queueId = $this->queueRepository->insert($message, $transportName, $priority, $notBefore);
 		$this->eventManager->fire(new MessageQueuedEvent($queueId));
 		return $queueId;

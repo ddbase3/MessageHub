@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -27,10 +27,17 @@ final class MessageDeliveryCleanupJobTest extends TestCase {
 
 	public function testActivityAndPriorityComeFromJobConfiguration(): void {
 		$config = $this->createMock(IConfiguration::class);
-		$config->expects(self::once())->method('get')->with('job')->willReturn([
-			'messagedeliverycleanupjob.active' => 1, 'messagedeliverycleanupjob.priority' => '7'
-		]);
-		$job = new MessageDeliveryCleanupJob($this->createStub(IMessageDeliveryRepository::class), $this->createStub(ISettingsStore::class), $config);
+		$config->expects(self::once())->method('get')->with('job')->willReturn(
+			[
+				'messagedeliverycleanupjob.active' => 1,
+				'messagedeliverycleanupjob.priority' => '7'
+			]
+		);
+		$job = new MessageDeliveryCleanupJob(
+			$this->createStub(IMessageDeliveryRepository::class),
+			$this->createStub(ISettingsStore::class),
+			$config
+		);
 		self::assertSame('messagedeliverycleanupjob', $job::getName());
 		self::assertTrue($job->isActive());
 		self::assertSame(7, $job->getPriority());
@@ -39,7 +46,11 @@ final class MessageDeliveryCleanupJobTest extends TestCase {
 	public function testDefaultConfigurationDisablesJob(): void {
 		$config = $this->createStub(IConfiguration::class);
 		$config->method('get')->willReturn([]);
-		$job = new MessageDeliveryCleanupJob($this->createStub(IMessageDeliveryRepository::class), $this->createStub(ISettingsStore::class), $config);
+		$job = new MessageDeliveryCleanupJob(
+			$this->createStub(IMessageDeliveryRepository::class),
+			$this->createStub(ISettingsStore::class),
+			$config
+		);
 		self::assertFalse($job->isActive());
 		self::assertSame(1, $job->getPriority());
 	}
@@ -56,7 +67,11 @@ final class MessageDeliveryCleanupJobTest extends TestCase {
 	public function testCleanupUsesYearDefault(): void {
 		$repository = $this->createMock(IMessageDeliveryRepository::class);
 		$repository->expects(self::once())->method('cleanup')->with(365)->willReturn(0);
-		$job = new MessageDeliveryCleanupJob($repository, $this->createStub(ISettingsStore::class), $this->createStub(IConfiguration::class));
+		$job = new MessageDeliveryCleanupJob(
+			$repository,
+			$this->createStub(ISettingsStore::class),
+			$this->createStub(IConfiguration::class)
+		);
 		self::assertStringContainsString('removed 0', $job->go());
 	}
 }

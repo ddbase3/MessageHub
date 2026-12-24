@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -33,9 +33,12 @@ final class MessageQueueWorkerJobTest extends TestCase {
 
 	public function testJobUsesConfiguredPriorityAndActivation(): void {
 		$config = $this->createMock(IConfiguration::class);
-		$config->expects(self::once())->method('get')->with('job')->willReturn([
-			'messagequeueworkerjob.active' => 1, 'messagequeueworkerjob.priority' => 25
-		]);
+		$config->expects(self::once())->method('get')->with('job')->willReturn(
+			[
+				'messagequeueworkerjob.active' => 1,
+				'messagequeueworkerjob.priority' => 25
+			]
+		);
 		$job = new MessageQueueWorkerJob($this->deliveryService(), $config);
 		self::assertSame('messagequeueworkerjob', $job::getName());
 		self::assertTrue($job->isActive());
@@ -53,13 +56,22 @@ final class MessageQueueWorkerJobTest extends TestCase {
 	public function testExecutionProcessesAtMostTwentyClaims(): void {
 		$queues = $this->createMock(IMessageQueueRepository::class);
 		$queues->expects(self::once())->method('claimNext')->with(20, 300)->willReturn([]);
-		$job = new MessageQueueWorkerJob($this->deliveryService($queues), $this->createStub(IConfiguration::class));
+		$job = new MessageQueueWorkerJob(
+			$this->deliveryService($queues),
+			$this->createStub(IConfiguration::class)
+		);
 		self::assertSame('Message queue worker processed 0 message(s).', $job->go());
 	}
 
 	private function deliveryService(?IMessageQueueRepository $repository = null): MessageDeliveryService {
-		return new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->createStub(IMessageTransportRegistry::class),
-			$this->createStub(IMessageDeliveryRepository::class), $repository ?? $this->createStub(IMessageQueueRepository::class),
-			$this->createStub(IEventManager::class), $this->createStub(ILogger::class));
+		return new MessageDeliveryService(
+			$this->preferences(),
+			$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+			$this->createStub(IMessageTransportRegistry::class),
+			$this->createStub(IMessageDeliveryRepository::class),
+			$repository ?? $this->createStub(IMessageQueueRepository::class),
+			$this->createStub(IEventManager::class),
+			$this->createStub(ILogger::class)
+		);
 	}
 }

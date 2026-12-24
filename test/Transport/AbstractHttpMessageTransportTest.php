@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -29,13 +29,24 @@ use JsonException;
 final class AbstractHttpMessageTransportTest extends TestCase {
 
 	private function probe(): HttpMessageTransportProbe {
-		return new HttpMessageTransportProbe($this->createStub(IConfigValueResolver::class), $this->createStub(ILogger::class));
+		return new HttpMessageTransportProbe(
+			$this->createStub(IConfigValueResolver::class),
+			$this->createStub(ILogger::class)
+		);
 	}
 
 	public function testErrorExtractionRespectsProviderErrorFields(): void {
 		$probe = $this->probe();
 		foreach(['message', 'error_description', 'description', 'detail'] as $key) {
-			self::assertSame('reason', $probe->error(new HttpResponse(400, json_encode([$key => ' reason ']))));
+			self::assertSame(
+				'reason',
+				$probe->error(
+					new HttpResponse(
+						400,
+						json_encode([$key => ' reason '])
+					)
+				)
+			);
 		}
 		self::assertSame('nested', $probe->error(new HttpResponse(400, '{"error":{"message":"nested"}}')));
 		self::assertSame('unauthorized', $probe->error(new HttpResponse(401, '{"error":"unauthorized"}')));
@@ -55,14 +66,39 @@ final class AbstractHttpMessageTransportTest extends TestCase {
 
 	public function testBlankProviderErrorAndInvalidNestedMessageUseBodyFallback(): void {
 		$probe = $this->probe();
-		self::assertSame('{"error":{"message":[]}}', $probe->error(new HttpResponse(400, '{"error":{"message":[]}}')));
-		self::assertSame('provider error', $probe->error(new HttpResponse(400, '{"error":{"message":[]},"detail":"provider error"}')));
+		self::assertSame(
+			'{"error":{"message":[]}}',
+			$probe->error(
+				new HttpResponse(
+					400,
+					'{"error":{"message":[]}}'
+				)
+			)
+		);
+		self::assertSame(
+			'provider error',
+			$probe->error(
+				new HttpResponse(
+					400,
+					'{"error":{"message":[]},"detail":"provider error"}'
+				)
+			)
+		);
 	}
 
 	public function testLongHttpErrorBodyIsTruncatedAndEmptyBodyFallsBackToStatus(): void {
 		$probe = $this->probe();
 		self::assertTrue(strlen($probe->error(new HttpResponse(500, str_repeat('x', 700)))) <= 503);
-		self::assertSame('Web service (HTTP 503).', $probe->error(new HttpResponse(503, "  \t  "), 'Web service'));
+		self::assertSame(
+			'Web service (HTTP 503).',
+			$probe->error(
+				new HttpResponse(
+					503,
+					"  \t  "
+				),
+				'Web service'
+			)
+		);
 	}
 
 }

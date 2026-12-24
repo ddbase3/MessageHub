@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -29,13 +29,15 @@ final class DatabaseSchemaReliabilityTest extends TestCase {
 		$queries = [];
 		$database = $this->createStub(IDatabase::class);
 		$database->method('singleQuery')->willReturn(['Field' => 'fallback_flag']);
-		$database->method('nonQuery')->willReturnCallback(static function(string $sql) use (&$attempt, &$queries): void {
+		$database->method('nonQuery')->willReturnCallback(
+			static function(string $sql) use (&$attempt, &$queries): void {
 			$attempt++;
 			$queries[] = $sql;
 			if($attempt === 1) {
 				throw new RuntimeException('temporary schema failure');
 			}
-		});
+		}
+		);
 		$schema = new MessageHubOperationalTables($database);
 		try {
 			$schema->up();

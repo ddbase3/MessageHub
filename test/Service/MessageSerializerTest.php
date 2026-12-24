@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -27,10 +27,21 @@ use RuntimeException;
 final class MessageSerializerTest extends TestCase {
 
 	public function testRoundTripPreservesAllMessageFields(): void {
-		$message = new Message('invoice', 'Überweisung', 'Text with / slash', '<b>HTML</b>', [
-			new MessageAddress('to', 'example@example.test', 'Änne')
-		], [new MessageAttachment('/tmp/file.pdf', 'file.pdf', 'application/pdf', true, 'cid1')],
-			'sender@example.test', 'Sender', 'reply@example.test', 'Reply', ['number' => 42]);
+		$message = new Message(
+			'invoice',
+			'Überweisung',
+			'Text with / slash',
+			'<b>HTML</b>',
+			[
+				new MessageAddress('to', 'example@example.test', 'Änne')
+			],
+			[new MessageAttachment('/tmp/file.pdf', 'file.pdf', 'application/pdf', true, 'cid1')],
+			'sender@example.test',
+			'Sender',
+			'reply@example.test',
+			'Reply',
+			['number' => 42]
+		);
 		$serializer = new MessageSerializer();
 		$encoded = $serializer->encode($message);
 		self::assertStringContainsString('Überweisung', $encoded);
@@ -45,7 +56,10 @@ final class MessageSerializerTest extends TestCase {
 				$serializer->decode($json);
 				self::fail('Invalid message JSON accepted: ' . $json);
 			} catch(RuntimeException $exception) {
-				self::assertStringContainsString('Message JSON could not be decoded', $exception->getMessage());
+				self::assertStringContainsString(
+					'Message JSON could not be decoded',
+					$exception->getMessage()
+				);
 			}
 		}
 	}

@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -55,12 +55,24 @@ final class MessageDeliveryService {
 				$result = new MessageDeliveryResult(false, 'Recipient verification failed.');
 				$this->deliveryRepository->finish($deliveryId, $result);
 				$this->queueRepository->markFailed($queuedMessage->getId(), $result->getMessage(), 300);
-				$this->eventManager->fire(new MessageFailedEvent($queuedMessage->getId(), $deliveryId, $result->getMessage()));
+				$this->eventManager->fire(
+					new MessageFailedEvent(
+						$queuedMessage->getId(),
+						$deliveryId,
+						$result->getMessage()
+					)
+				);
 				return $deliveryId;
 			}
 			if (!$allowed) {
 				$this->queueRepository->cancel($queuedMessage->getId());
-				$this->deliveryRepository->finish($deliveryId, new MessageDeliveryResult(false, 'Destination withdrawn.'));
+				$this->deliveryRepository->finish(
+					$deliveryId,
+					new MessageDeliveryResult(
+						false,
+						'Destination withdrawn.'
+					)
+				);
 				return $deliveryId;
 			}
 			$message = $message->withMetadata(['queue_id' => $queuedMessage->getId()]);
@@ -71,7 +83,13 @@ final class MessageDeliveryService {
 			$result = new MessageDeliveryResult(false, 'Message transport not found: ' . $transportName);
 			$this->deliveryRepository->finish($deliveryId, $result);
 			$this->queueRepository->markFailed($queuedMessage->getId(), $result->getMessage(), 300);
-			$this->eventManager->fire(new MessageFailedEvent($queuedMessage->getId(), $deliveryId, $result->getMessage()));
+			$this->eventManager->fire(
+				new MessageFailedEvent(
+					$queuedMessage->getId(),
+					$deliveryId,
+					$result->getMessage()
+				)
+			);
 			return $deliveryId;
 		}
 
@@ -79,9 +97,14 @@ final class MessageDeliveryService {
 			$settings = $this->transportRegistry->getTransportSettings($transportName);
 			$result = $this->send($transport, $message, $settings);
 		} catch(\Throwable $exception) {
-			$result = new MessageDeliveryResult(false, $exception->getMessage(), '', [
-				'exception' => get_class($exception)
-			]);
+			$result = new MessageDeliveryResult(
+				false,
+				$exception->getMessage(),
+				'',
+				[
+					'exception' => get_class($exception)
+				]
+			);
 		}
 
 		$this->deliveryRepository->finish($deliveryId, $result);
@@ -89,13 +112,34 @@ final class MessageDeliveryService {
 		if($result->isSuccess()) {
 			$this->queueRepository->markSent($queuedMessage->getId());
 			$this->eventManager->fire(new MessageSentEvent($queuedMessage->getId(), $deliveryId));
-			$this->logger->info('Message delivery succeeded', ['scope' => 'messagehub', 'queue_id' => $queuedMessage->getId(), 'delivery_id' => $deliveryId]);
+			$this->logger->info(
+				'Message delivery succeeded',
+				[
+					'scope' => 'messagehub',
+					'queue_id' => $queuedMessage->getId(),
+					'delivery_id' => $deliveryId
+				]
+			);
 			return $deliveryId;
 		}
 
 		$this->queueRepository->markFailed($queuedMessage->getId(), $result->getMessage(), 300);
-		$this->eventManager->fire(new MessageFailedEvent($queuedMessage->getId(), $deliveryId, $result->getMessage()));
-		$this->logger->warning('Message delivery failed', ['scope' => 'messagehub', 'queue_id' => $queuedMessage->getId(), 'delivery_id' => $deliveryId, 'error' => $result->getMessage()]);
+		$this->eventManager->fire(
+			new MessageFailedEvent(
+				$queuedMessage->getId(),
+				$deliveryId,
+				$result->getMessage()
+			)
+		);
+		$this->logger->warning(
+			'Message delivery failed',
+			[
+				'scope' => 'messagehub',
+				'queue_id' => $queuedMessage->getId(),
+				'delivery_id' => $deliveryId,
+				'error' => $result->getMessage()
+			]
+		);
 
 		return $deliveryId;
 	}
@@ -111,13 +155,22 @@ final class MessageDeliveryService {
 					$files[] = $attachment;
 					continue;
 				}
-				$source = $this->classMap->getInstanceByInterfaceName(IMessageAttachmentSource::class, $attachment->getSource());
+				$source = $this->classMap->getInstanceByInterfaceName(
+					IMessageAttachmentSource::class,
+					$attachment->getSource()
+				);
 				if (!$source instanceof IMessageAttachmentSource) {
 					throw new \RuntimeException('Document source unavailable.');
 				}
 				$ref = $attachment->getReference();
 				$url = $source->viewUrl($ref, $message);
-				if (!filter_var($url, FILTER_VALIDATE_URL) || parse_url($url, PHP_URL_SCHEME) !== 'https'
+				if (!filter_var(
+					$url,
+					FILTER_VALIDATE_URL
+				) || parse_url(
+					$url,
+					PHP_URL_SCHEME
+				) !== 'https'
 					|| parse_url($url, PHP_URL_USER) !== null || str_contains($url, '\\')) {
 					throw new \RuntimeException('Invalid document URL.');
 				}
@@ -127,8 +180,16 @@ final class MessageDeliveryService {
 				}
 				$text .= "\n\n" . $name . "\n" . $url;
 				if ($html !== '') {
-					$html .= '<p><a href="' . htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
-						. '">' . htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</a></p>';
+					$html .= '<p><a href="' . htmlspecialchars(
+						$url,
+						ENT_QUOTES | ENT_SUBSTITUTE,
+						'UTF-8'
+					)
+						. '">' . htmlspecialchars(
+							$name,
+							ENT_QUOTES | ENT_SUBSTITUTE,
+							'UTF-8'
+						) . '</a></p>';
 				}
 				if (!$transport->acceptsFiles()) {
 					continue;
@@ -146,9 +207,19 @@ final class MessageDeliveryService {
 				$files[] = new MessageAttachment($path, $name, $attachment->getMimeType());
 			}
 			if ($text !== $message->getBodyText()) {
-				$message = new Message($message->getTypeName(), $message->getSubject(), $text, $html,
-					$message->getRecipients(), $files, $message->getFromAddress(), $message->getFromName(),
-					$message->getReplyToAddress(), $message->getReplyToName(), $message->getMetadata());
+				$message = new Message(
+					$message->getTypeName(),
+					$message->getSubject(),
+					$text,
+					$html,
+					$message->getRecipients(),
+					$files,
+					$message->getFromAddress(),
+					$message->getFromName(),
+					$message->getReplyToAddress(),
+					$message->getReplyToName(),
+					$message->getMetadata()
+				);
 				if (!$transport->supports($message, $settings)) {
 					throw new \RuntimeException('Document delivery unsupported.');
 				}

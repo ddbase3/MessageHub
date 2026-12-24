@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -31,27 +31,71 @@ final class MessageRendererTest extends TestCase {
 
 	public function testSuccessfulRenderingSubstitutesOnlyScalarContextAndUsesTemplateTransport(): void {
 		$template = new MessageTemplate('tpl', 'invoice', 'Invoice', '', 'global', '', 'smtp', true);
-		$variant = new MessageVariant('var', 'tpl', 'de', 'Hallo {{name}}', 'Nr {{number}}; {{array}}', '<b>{{enabled}}</b>');
+		$variant = new MessageVariant(
+			'var',
+			'tpl',
+			'de',
+			'Hallo {{name}}',
+			'Nr {{number}}; {{array}}',
+			'<b>{{enabled}}</b>'
+		);
 		$templates = $this->createStub(IMessageTemplateRepository::class);
 		$templates->method('getByType')->willReturn($template);
 		$variants = $this->createMock(IMessageVariantRepository::class);
 		$variants->expects(self::once())->method('getForTemplate')->with('tpl', 'de')->willReturn($variant);
-		$message = (new MessageRenderer($templates, $variants))->render('invoice', ' de ', [
-			'name' => 'Ada', 'number' => 7, 'enabled' => false, 'array' => ['ignored']
-		]);
+		$message = (new MessageRenderer($templates, $variants))->render(
+			'invoice',
+			' de ',
+			[
+				'name' => 'Ada',
+				'number' => 7,
+				'enabled' => false,
+				'array' => ['ignored']
+			]
+		);
 		self::assertSame('Hallo Ada', $message->getSubject());
 		self::assertSame('Nr 7; {{array}}', $message->getBodyText());
 		self::assertSame('<b></b>', $message->getBodyHtml());
-		self::assertSame(['template_id' => 'tpl', 'variant_id' => 'var', 'language' => 'de',
-			'requested_language' => 'de', 'fallback_used' => false, 'transport_name' => 'smtp'], $message->getMetadata());
+		self::assertSame(
+			[
+				'template_id' => 'tpl',
+				'variant_id' => 'var',
+				'language' => 'de',
+				'requested_language' => 'de',
+				'fallback_used' => false,
+				'transport_name' => 'smtp'
+			],
+			$message->getMetadata()
+		);
 	}
 
 	public function testExplicitTransportOverridesTemplateTransport(): void {
 		$templates = $this->createStub(IMessageTemplateRepository::class);
-		$templates->method('getByType')->willReturn(new MessageTemplate('t', 'alert', 'Alert', '', 'global', '', 'smtp'));
+		$templates->method('getByType')->willReturn(
+			new MessageTemplate(
+				't',
+				'alert',
+				'Alert',
+				'',
+				'global',
+				'',
+				'smtp'
+			)
+		);
 		$variants = $this->createStub(IMessageVariantRepository::class);
 		$variants->method('getForTemplate')->willReturn(new MessageVariant('v', 't', 'en', 'subject', 'body'));
-		self::assertSame('null', (new MessageRenderer($templates, $variants))->render('alert', 'en', [], 'null')->getMetadata()['transport_name']);
+		self::assertSame(
+			'null',
+			(new MessageRenderer(
+				$templates,
+				$variants
+			))->render(
+				'alert',
+				'en',
+				[],
+				'null'
+			)->getMetadata()['transport_name']
+		);
 	}
 
 	public function testMissingAndDisabledTemplateAreRejected(): void {
@@ -59,7 +103,13 @@ final class MessageRendererTest extends TestCase {
 			$templates = $this->createStub(IMessageTemplateRepository::class);
 			$templates->method('getByType')->willReturn($template);
 			try {
-				(new MessageRenderer($templates, $this->createStub(IMessageVariantRepository::class)))->render('type', 'en');
+				(new MessageRenderer(
+					$templates,
+					$this->createStub(IMessageVariantRepository::class)
+				))->render(
+					'type',
+					'en'
+				);
 				self::fail('Missing or disabled template accepted.');
 			} catch(MessageException $exception) {
 				self::assertStringContainsString('not found or disabled', $exception->getMessage());
@@ -71,7 +121,17 @@ final class MessageRendererTest extends TestCase {
 		$templates = $this->createStub(IMessageTemplateRepository::class);
 		$templates->method('getByType')->willReturn(new MessageTemplate('tpl', 't', 'T'));
 		$variants = $this->createStub(IMessageVariantRepository::class);
-		$variants->method('getForTemplate')->willReturn(new MessageVariant('v', 'tpl', 'en', 's', 'b', '', false));
+		$variants->method('getForTemplate')->willReturn(
+			new MessageVariant(
+				'v',
+				'tpl',
+				'en',
+				's',
+				'b',
+				'',
+				false
+			)
+		);
 		$this->expectException(MessageException::class);
 		$this->expectExceptionMessage('fallback variant not found or disabled');
 		(new MessageRenderer($templates, $variants))->render('t', 'en');
@@ -82,11 +142,26 @@ final class MessageRendererTest extends TestCase {
 		$templates = $this->createStub(IMessageTemplateRepository::class);
 		$templates->method('getByType')->willReturn(new MessageTemplate('tpl', 'notice', 'Notice'));
 		$variants = $this->createStub(IMessageVariantRepository::class);
-		$variants->method('getForTemplate')->willReturn(new MessageVariant('v', 'tpl', 'en',
-			'{{one}}|{{zero}}|{{null}}|{{array}}|{{object}}|{{missing}}', 'Plain {{one}}'));
-		$message = (new MessageRenderer($templates, $variants))->render('notice', 'en', [
-			'one' => true, 'zero' => false, 'null' => null, 'array' => [1], 'object' => new \stdClass()
-		]);
+		$variants->method('getForTemplate')->willReturn(
+			new MessageVariant(
+				'v',
+				'tpl',
+				'en',
+				'{{one}}|{{zero}}|{{null}}|{{array}}|{{object}}|{{missing}}',
+				'Plain {{one}}'
+			)
+		);
+		$message = (new MessageRenderer($templates, $variants))->render(
+			'notice',
+			'en',
+			[
+				'one' => true,
+				'zero' => false,
+				'null' => null,
+				'array' => [1],
+				'object' => new \stdClass()
+			]
+		);
 		self::assertSame('1|||{{array}}|{{object}}|{{missing}}', $message->getSubject());
 		self::assertSame('Plain 1', $message->getBodyText());
 	}

@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -30,7 +30,10 @@ use RuntimeException;
 final class AbstractMessageTransportTest extends TestCase {
 
 	private function probe(?IConfigValueResolver $resolver = null, ?ILogger $logger = null): MessageTransportProbe {
-		return new MessageTransportProbe($resolver ?? $this->createStub(IConfigValueResolver::class), $logger ?? $this->createStub(ILogger::class));
+		return new MessageTransportProbe(
+			$resolver ?? $this->createStub(IConfigValueResolver::class),
+			$logger ?? $this->createStub(ILogger::class)
+		);
 	}
 
 	public function testDocumentUrlStartsInNextPartWhenItWouldBeSplit(): void {
@@ -66,10 +69,12 @@ final class AbstractMessageTransportTest extends TestCase {
 
 	public function testSecretResolutionUsesOnlyResolverAndHandlesItsFailures(): void {
 		$resolver = $this->createStub(IConfigValueResolver::class);
-		$resolver->method('resolve')->willReturnCallback(static function(mixed $definition): mixed {
+		$resolver->method('resolve')->willReturnCallback(
+			static function(mixed $definition): mixed {
 			if($definition === 'boom') { throw new RuntimeException('unavailable'); }
 			return $definition === 'token' ? '  resolved  ' : ['not a scalar'];
-		});
+		}
+		);
 		$probe = $this->probe($resolver);
 		self::assertSame('resolved', $probe->inspectResolved('token', 'default'));
 		self::assertSame('default', $probe->inspectResolved('boom', 'default'));
@@ -78,11 +83,17 @@ final class AbstractMessageTransportTest extends TestCase {
 
 	public function testMessageBodyTextRecipientsAndSummary(): void {
 		$probe = $this->probe();
-		$message = new Message('alert', ' Subject ', '', '<b>Hello</b> team', [
-			new MessageAddress('TO', ' user@example.test ', 'Name'),
-			new MessageAddress('cc', 'cc@example.test'),
-			new MessageAddress('to', '  ')
-		]);
+		$message = new Message(
+			'alert',
+			' Subject ',
+			'',
+			'<b>Hello</b> team',
+			[
+				new MessageAddress('TO', ' user@example.test ', 'Name'),
+				new MessageAddress('cc', 'cc@example.test'),
+				new MessageAddress('to', '  ')
+			]
+		);
 		self::assertSame('Hello team', $probe->inspectBody($message));
 		self::assertSame("Subject\n\nHello team", $probe->inspectText($message));
 		self::assertSame('Hello team', $probe->inspectText($message, false));
@@ -104,7 +115,10 @@ final class AbstractMessageTransportTest extends TestCase {
 
 	public function testResultHelpersAndExceptionLogging(): void {
 		$logger = $this->createMock(ILogger::class);
-		$logger->expects(self::once())->method('warning')->with('Probe delivery failed', self::arrayHasKey('error'));
+		$logger->expects(self::once())->method('warning')->with(
+			'Probe delivery failed',
+			self::arrayHasKey('error')
+		);
 		$probe = $this->probe(null, $logger);
 		self::assertTrue($probe->inspectSuccess());
 		self::assertFalse($probe->inspectFailure());
@@ -122,14 +136,25 @@ final class AbstractMessageTransportTest extends TestCase {
 		self::assertSame('HTML body', $probe->inspectBody(new Message('notice', '', '', '<p>HTML body</p>')));
 		self::assertSame('plain', $probe->inspectBody(new Message('notice', '', ' plain ', '<b>other</b>')));
 
-		$message = new Message('notice', '', 'Body', '', [
-			new MessageAddress('to', ' a@example.test '),
-			new MessageAddress('cc', 'b@example.test'),
-			new MessageAddress('bcc', 'c@example.test'),
-			new MessageAddress('cc', '  ')
-		]);
-		self::assertSame(['cc'], array_map(static fn(MessageAddress $item): string => $item->getType(),
-			$probe->inspectRecipients($message, [' cC ', 'missing'])));
+		$message = new Message(
+			'notice',
+			'',
+			'Body',
+			'',
+			[
+				new MessageAddress('to', ' a@example.test '),
+				new MessageAddress('cc', 'b@example.test'),
+				new MessageAddress('bcc', 'c@example.test'),
+				new MessageAddress('cc', '  ')
+			]
+		);
+		self::assertSame(
+			['cc'],
+			array_map(
+				static fn(MessageAddress $item): string => $item->getType(),
+				$probe->inspectRecipients($message, [' cC ', 'missing'])
+			)
+		);
 		self::assertCount(3, $probe->inspectRecipients($message, ['TO', 'Cc', 'bcc']));
 		self::assertSame('Body', $probe->inspectText($message, false));
 	}

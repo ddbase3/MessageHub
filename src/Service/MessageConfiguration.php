@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of MessageHub for BASE3 Framework.
+ *
+ * MessageHub implements queue-based messaging for BASE3 applications.
+ * It manages templates, retries, deliveries and transport discovery.
+ * Transport-neutral contracts are defined by MessagingFoundation.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/messagehub
+ * https://github.com/ddbase3/MessageHub
+ **********************************************************************/
+
 namespace Base3\MessageHub\Service;
 
 use Base3\CoreFoundation\Api\IClassMap;
@@ -10,7 +25,9 @@ use Base3\MessagingFoundation\Dto\MessageTemplate;
 use Base3\MessagingFoundation\Dto\MessageVariant;
 use LogicException;
 
-/** One SettingsStore record per template, including its locale overrides. Reads never write. */
+/**
+ * One SettingsStore record per template, including its locale overrides. Reads never write.
+ */
 final class MessageConfiguration {
 
 	private const GROUP = 'messaging_templates';
@@ -31,7 +48,16 @@ final class MessageConfiguration {
 			if ($template !== '' && ($row['template_id'] ?? '') !== $template) {
 				continue;
 			}
-			if ($search === '' || stripos(implode(' ', array_filter($row, 'is_scalar')), $search) !== false) {
+			if ($search === '' || stripos(
+				implode(
+					' ',
+					array_filter(
+						$row,
+						'is_scalar'
+					)
+				),
+				$search
+			) !== false) {
 				$filtered[] = $row;
 			}
 		}
@@ -82,11 +108,33 @@ final class MessageConfiguration {
 			}
 			$languages = array_keys($def->getDefaultVariants());
 			sort($languages, SORT_STRING);
-			$rows[$id] = array_replace($def->getDefaultSettings(),
-				array_intersect_key($settings['fields'] ?? [], ['enabled' => true, 'default_transport' => true, 'allowed_transports' => true, 'default_transports' => true]),
-				['id' => $id, 'type_name' => $id, 'label' => $def->getLabel(), 'description' => $def->getDescription(),
-				'scope_type' => 'global', 'scope_id' => '', 'fixed' => true, 'defaults' => $def->getDefaultSettings(),
-					'languages' => implode(', ', $languages), 'placeholders' => $def->getPlaceholders()]);
+			$rows[$id] = array_replace(
+				$def->getDefaultSettings(),
+				array_intersect_key(
+					$settings['fields'] ?? [],
+					[
+						'enabled' => true,
+						'default_transport' => true,
+						'allowed_transports' => true,
+						'default_transports' => true
+					]
+				),
+				[
+					'id' => $id,
+					'type_name' => $id,
+					'label' => $def->getLabel(),
+					'description' => $def->getDescription(),
+					'scope_type' => 'global',
+					'scope_id' => '',
+					'fixed' => true,
+					'defaults' => $def->getDefaultSettings(),
+					'languages' => implode(
+						', ',
+						$languages
+					),
+					'placeholders' => $def->getPlaceholders()
+				]
+			);
 		}
 		foreach ($stored as $id => $record) {
 			if (!isset($record['manual']) || isset($definitions[$id])) {
@@ -106,8 +154,13 @@ final class MessageConfiguration {
 		$rows = [];
 		foreach ($this->templates() as $id => $template) {
 			if ($template['fixed']) {
-				$rows[] = ['name' => $id, 'label' => $template['label'], 'description' => $template['description'],
-					'placeholders' => $template['placeholders'], 'languages' => $template['languages']];
+				$rows[] = [
+					'name' => $id,
+					'label' => $template['label'],
+					'description' => $template['description'],
+					'placeholders' => $template['placeholders'],
+					'languages' => $template['languages']
+				];
 			}
 		}
 		return $rows;
@@ -131,7 +184,10 @@ final class MessageConfiguration {
 		$definitions = $this->definitions();
 		$def = $definitions[$id] ?? null;
 		$record = $this->store->get(self::GROUP, $id, []);
-		$fields = ['enabled' => $template->isEnabled(), 'default_transport' => $template->getDefaultTransport()];
+		$fields = [
+			'enabled' => $template->isEnabled(),
+			'default_transport' => $template->getDefaultTransport()
+		];
 		$allowed = $template->getAllowedTransports();
 		$defaults = $template->getDefaultTransports();
 		foreach (array_merge($allowed, $defaults) as $transport) {
@@ -152,7 +208,14 @@ final class MessageConfiguration {
 				throw new LogicException('Protected message identity.');
 			}
 			$defaults = $def->getDefaultSettings() + ['allowed_transports'=>[], 'default_transports'=>[]];
-			$record['fields'] = array_filter($fields, static fn($v, $k) => ($defaults[$k] ?? null) !== $v, ARRAY_FILTER_USE_BOTH);
+			$record['fields'] = array_filter(
+				$fields,
+				static fn(
+					$v,
+					$k
+				) => ($defaults[$k] ?? null) !== $v,
+				ARRAY_FILTER_USE_BOTH
+			);
 		} else {
 			if (isset($definitions[$type]) || ($record !== [] && !isset($record['manual']))) {
 				throw new LogicException('Reserved message identity.');
@@ -163,9 +226,15 @@ final class MessageConfiguration {
 					throw new LogicException('Duplicate message type.');
 				}
 			}
-			$record['manual'] = $fields + ['id' => $id, 'type_name' => $type, 'label' => $template->getLabel(),
-				'description' => $template->getDescription(), 'scope_type' => $template->getScopeType(),
-				'scope_id' => $template->getScopeId(), 'fixed' => false];
+			$record['manual'] = $fields + [
+				'id' => $id,
+				'type_name' => $type,
+				'label' => $template->getLabel(),
+				'description' => $template->getDescription(),
+				'scope_type' => $template->getScopeType(),
+				'scope_id' => $template->getScopeId(),
+				'fixed' => false
+			];
 		}
 		$this->write($id, $record);
 	}
@@ -202,8 +271,16 @@ final class MessageConfiguration {
 				if (isset($rows[$key])) {
 					throw new LogicException('Duplicate message variant.');
 				}
-				$rows[$key] = ['id' => $key, 'language' => $lang, 'template_id' => $id, 'fixed' => $fixed, 'defaults' => $defaults[$lang] ?? null,
-					'fallback_flag' => $lang === $fallback, 'type_name' => $template['type_name'], 'template_label' => $template['label']]
+				$rows[$key] = [
+					'id' => $key,
+					'language' => $lang,
+					'template_id' => $id,
+					'fixed' => $fixed,
+					'defaults' => $defaults[$lang] ?? null,
+					'fallback_flag' => $lang === $fallback,
+					'type_name' => $template['type_name'],
+					'template_label' => $template['label']
+				]
 					+ $patch + ($defaults[$lang] ?? []) + ['enabled' => true];
 			}
 		}
@@ -219,7 +296,10 @@ final class MessageConfiguration {
 		$old = $rows[$key] ?? null;
 		if (!isset($this->templates()[$id]) || ($old && $old['template_id'] !== $id)
 			|| (($old['fixed'] ?? false) && $old['language'] !== $lang)
-			|| (!$old && str_starts_with($key, 'fixed_')) || ($variant->isFallback() && !$variant->isEnabled())) {
+			|| (!$old && str_starts_with(
+				$key,
+				'fixed_'
+			)) || ($variant->isFallback() && !$variant->isEnabled())) {
 			throw new LogicException('Invalid variant identity or default.');
 		}
 		foreach ($rows as $row) {
@@ -233,8 +313,12 @@ final class MessageConfiguration {
 		if ($old) {
 			unset($record['variants'][$old['language']]);
 		}
-		$fields = ['subject' => $variant->getSubject(), 'body_text' => $variant->getBodyText(),
-			'body_html' => $variant->getBodyHtml(), 'enabled' => $variant->isEnabled()];
+		$fields = [
+			'subject' => $variant->getSubject(),
+			'body_text' => $variant->getBodyText(),
+			'body_html' => $variant->getBodyHtml(),
+			'enabled' => $variant->isEnabled()
+		];
 		if (isset($defaults[$lang])) {
 			$fields = array_diff_assoc($fields, $defaults[$lang] + ['enabled' => true]);
 		} else {
@@ -265,7 +349,9 @@ final class MessageConfiguration {
 		$this->write($id, $record);
 	}
 
-	/** Preflight the complete import. A retry may only encounter identical target records. */
+	/**
+	 * Preflight the complete import. A retry may only encounter identical target records.
+	 */
 	public function importLegacy(array $templates, array $variants): void {
 		$definitions = $this->definitions();
 		$records = [];
@@ -282,13 +368,38 @@ final class MessageConfiguration {
 				throw new LogicException('Ambiguous legacy template. No import performed.');
 			}
 			$ids[$old['id']] = $id;
-			$fields = ['enabled' => (bool)$old['enabled'], 'default_transport' => $old['default_transport']];
+			$fields = [
+				'enabled' => (bool)$old['enabled'],
+				'default_transport' => $old['default_transport']
+			];
 			if ($def) {
-				$diff = array_filter($fields, static fn($v, $k) => ($def->getDefaultSettings()[$k] ?? null) !== $v, ARRAY_FILTER_USE_BOTH);
+				$diff = array_filter(
+					$fields,
+					static fn(
+						$v,
+						$k
+					) => ($def->getDefaultSettings()[$k] ?? null) !== $v,
+					ARRAY_FILTER_USE_BOTH
+				);
 				$records[$id] = $diff ? ['fields' => $diff] : [];
 			} else {
-				$records[$id] = ['manual' => $fields + ['fixed' => false] + array_intersect_key($old,
-					array_flip(['id', 'type_name', 'label', 'description', 'scope_type', 'scope_id', 'created_at', 'updated_at']))];
+				$records[$id] = [
+					'manual' => $fields + ['fixed' => false] + array_intersect_key(
+						$old,
+						array_flip(
+							[
+								'id',
+								'type_name',
+								'label',
+								'description',
+								'scope_type',
+								'scope_id',
+								'created_at',
+								'updated_at'
+							]
+						)
+					)
+				];
 			}
 		}
 		foreach ($variants as $old) {
@@ -299,8 +410,12 @@ final class MessageConfiguration {
 			}
 			$seen[$id][$lang] = true;
 			$defaults = isset($definitions[$id]) ? $definitions[$id]->getDefaultVariants() : [];
-			$fields = ['enabled' => (bool)$old['enabled'], 'subject' => $old['subject'],
-				'body_text' => $old['body_text'], 'body_html' => $old['body_html'] ?? ''];
+			$fields = [
+				'enabled' => (bool)$old['enabled'],
+				'subject' => $old['subject'],
+				'body_text' => $old['body_text'],
+				'body_html' => $old['body_html'] ?? ''
+			];
 			if (!empty($old['fallback_flag'])) {
 				if (!$fields['enabled'] || isset($fallbacks[$id])) {
 					throw new LogicException('Invalid legacy fallback.');

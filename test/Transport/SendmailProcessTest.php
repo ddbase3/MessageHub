@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -33,10 +33,16 @@ final class SendmailProcessTest extends TestCase {
 	}
 
 	private function message(): Message {
-		return new Message('notice', 'Monthly report', 'Text content', '<p>HTML content</p>', [
-			new MessageAddress('to', 'first@example.test'),
-			new MessageAddress('cc', 'second@example.test')
-		]);
+		return new Message(
+			'notice',
+			'Monthly report',
+			'Text content',
+			'<p>HTML content</p>',
+			[
+				new MessageAddress('to', 'first@example.test'),
+				new MessageAddress('cc', 'second@example.test')
+			]
+		);
 	}
 
 	private function executable(string $script): string {
@@ -56,13 +62,16 @@ final class SendmailProcessTest extends TestCase {
 		}
 		$binary = $this->executable('cat > ' . escapeshellarg($capture) . "\nexit 0");
 		try {
-			$result = $this->transport()->send($this->message(), [
-				'enabled' => true,
-				'binary_path' => $binary,
-				'arguments' => [' -i ', '', 0, ['ignored']],
-				'from_address' => 'sender@example.test',
-				'from_name' => 'Reports'
-			]);
+			$result = $this->transport()->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'binary_path' => $binary,
+					'arguments' => [' -i ', '', 0, ['ignored']],
+					'from_address' => 'sender@example.test',
+					'from_name' => 'Reports'
+				]
+			);
 			self::assertTrue($result->isSuccess(), $result->getMessage());
 			self::assertSame('sendmail', $result->getDetails()['transport']);
 			self::assertSame(2, $result->getDetails()['recipient_count']);
@@ -81,9 +90,14 @@ final class SendmailProcessTest extends TestCase {
 	public function testNonzeroProcessExitIsReportedAsDeliveryFailure(): void {
 		$binary = $this->executable("cat > /dev/null\necho 'test rejection' >&2\nexit 23");
 		try {
-			$result = $this->transport()->send($this->message(), [
-				'enabled' => true, 'binary_path' => $binary, 'from_address' => 'sender@example.test'
-			]);
+			$result = $this->transport()->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'binary_path' => $binary,
+					'from_address' => 'sender@example.test'
+				]
+			);
 			self::assertFalse($result->isSuccess());
 			self::assertStringContainsString('Sendmail exited with code 23', $result->getMessage());
 			self::assertStringContainsString('test rejection', $result->getMessage());
@@ -97,11 +111,14 @@ final class SendmailProcessTest extends TestCase {
 	public function testErrorOutputFallsBackToStdoutWhenStderrIsEmpty(): void {
 		$binary = $this->executable("cat > /dev/null\necho 'stdout rejection'\nexit 17");
 		try {
-			$result = $this->transport()->send($this->message(), [
-				'enabled' => true,
-				'binary_path' => $binary,
-				'from_address' => 'sender@example.test'
-			]);
+			$result = $this->transport()->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'binary_path' => $binary,
+					'from_address' => 'sender@example.test'
+				]
+			);
 			self::assertFalse($result->isSuccess());
 			self::assertStringContainsString('Sendmail exited with code 17', $result->getMessage());
 			self::assertStringContainsString('stdout rejection', $result->getMessage());
@@ -117,7 +134,13 @@ final class SendmailProcessTest extends TestCase {
 		}
 		try {
 			chmod($binary, 0600);
-			$result = $this->transport()->send($this->message(), ['enabled' => true, 'binary_path' => $binary]);
+			$result = $this->transport()->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'binary_path' => $binary
+				]
+			);
 			self::assertFalse($result->isSuccess());
 			self::assertStringContainsString('Sendmail binary is not executable', $result->getMessage());
 		} finally {
@@ -128,14 +151,25 @@ final class SendmailProcessTest extends TestCase {
 	public function testExecutableProcessDoesNotRunWithMissingSenderOrRecipients(): void {
 		$binary = $this->executable('exit 0');
 		try {
-			$withoutSender = $this->transport()->send($this->message(), ['enabled' => true, 'binary_path' => $binary]);
+			$withoutSender = $this->transport()->send(
+				$this->message(),
+				[
+					'enabled' => true,
+					'binary_path' => $binary
+				]
+			);
 			self::assertFalse($withoutSender->isSuccess());
 			self::assertStringContainsString('sender', strtolower($withoutSender->getMessage()));
 
 			$withoutRecipients = new Message('notice', 'Subject', 'Body');
-			$result = $this->transport()->send($withoutRecipients, [
-				'enabled' => true, 'binary_path' => $binary, 'from_address' => 'sender@example.test'
-			]);
+			$result = $this->transport()->send(
+				$withoutRecipients,
+				[
+					'enabled' => true,
+					'binary_path' => $binary,
+					'from_address' => 'sender@example.test'
+				]
+			);
 			self::assertFalse($result->isSuccess());
 			self::assertStringContainsString('recipient', strtolower($result->getMessage()));
 		} finally {

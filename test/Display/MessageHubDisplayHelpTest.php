@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -51,7 +51,9 @@ final class MessageHubDisplayHelpTest extends TestCase {
 
 	use \Base3\MessageHub\Test\Fixture\NotificationFixture;
 
-	/** @return array<string,array{IDisplay,string}> */
+	/**
+	 * @return array<string,array{IDisplay,string}>
+	 */
 	private function displays(IMvcView $view): array {
 		$request = $this->createStub(IRequest::class);
 		$assets = $this->createStub(IAssetResolver::class);
@@ -65,16 +67,88 @@ final class MessageHubDisplayHelpTest extends TestCase {
 		$language = $this->createStub(ILanguage::class);
 		$ids = $this->createStub(IMessageIdGenerator::class);
 		$filterOptions = new MessageFilterOptionService($db);
-		$service = new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $registry, $deliveries, $queues, $this->createStub(IEventManager::class), $this->createStub(ILogger::class));
+		$service = new MessageDeliveryService(
+			$this->preferences(),
+			$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+			$registry,
+			$deliveries,
+			$queues,
+			$this->createStub(IEventManager::class),
+			$this->createStub(ILogger::class)
+		);
 
 		return [
-			'message_queue_admin_display' => [new MessageQueueAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $request, $view, $assets, $links, $queues, $service, $filterOptions, $auth), 'Message queue administration.'],
-			'message_delivery_log_admin_display' => [new MessageDeliveryLogAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $request, $view, $assets, $links, $deliveries, $filterOptions, $auth), 'Message delivery log.'],
-			'message_template_admin_display' => [new MessageTemplateAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $request, $view, $assets, $links, $templates, $ids, $registry, $auth), 'Message template administration.'],
-			'message_transport_admin_display' => [new MessageTransportAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $request, $view, $assets, $links, $registry, $this->createStub(ISettingsStore::class), $auth), 'Message transport administration.'],
-			'message_variant_admin_display' => [new MessageVariantAdminDisplay($this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->variantConfiguration(), $request, $view, $assets, $links,
-				$this->createStub(IMessageVariantRepository::class), $templates, $ids,
-				$this->createStub(IRichTextEditorDisplay::class), $language, $auth), 'Message variant administration.']
+			'message_queue_admin_display' => [
+				new MessageQueueAdminDisplay(
+					$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+					$request,
+					$view,
+					$assets,
+					$links,
+					$queues,
+					$service,
+					$filterOptions,
+					$auth
+				),
+				'Message queue administration.'
+			],
+			'message_delivery_log_admin_display' => [
+				new MessageDeliveryLogAdminDisplay(
+					$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+					$request,
+					$view,
+					$assets,
+					$links,
+					$deliveries,
+					$filterOptions,
+					$auth
+				),
+				'Message delivery log.'
+			],
+			'message_template_admin_display' => [
+				new MessageTemplateAdminDisplay(
+					$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+					$request,
+					$view,
+					$assets,
+					$links,
+					$templates,
+					$ids,
+					$registry,
+					$auth
+				),
+				'Message template administration.'
+			],
+			'message_transport_admin_display' => [
+				new MessageTransportAdminDisplay(
+					$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+					$request,
+					$view,
+					$assets,
+					$links,
+					$registry,
+					$this->createStub(ISettingsStore::class),
+					$auth
+				),
+				'Message transport administration.'
+			],
+			'message_variant_admin_display' => [
+				new MessageVariantAdminDisplay(
+					$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+					$this->variantConfiguration(),
+					$request,
+					$view,
+					$assets,
+					$links,
+					$this->createStub(IMessageVariantRepository::class),
+					$templates,
+					$ids,
+					$this->createStub(IRichTextEditorDisplay::class),
+					$language,
+					$auth
+				),
+				'Message variant administration.'
+			]
 		];
 	}
 

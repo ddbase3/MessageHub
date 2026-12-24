@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of MessageHub for BASE3 Framework.
+ *
+ * MessageHub implements queue-based messaging for BASE3 applications.
+ * It manages templates, retries, deliveries and transport discovery.
+ * Transport-neutral contracts are defined by MessagingFoundation.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/messagehub
+ * https://github.com/ddbase3/MessageHub
+ **********************************************************************/
+
 $resolve = $this->_['resolve'];
 $modularGridCssUrl = (string) $resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css');
 $modularGridJsUrl = (string) $resolve('plugin/ClientStack/assets/modulargrid/index.js');
@@ -8,7 +23,10 @@ $modularDialogJsUrl = (string) $resolve('plugin/ClientStack/assets/modulardialog
 $serviceUrl = (string) $this->_['service'];
 $transferUrl = (string)$resolve('plugin/MessageHub/assets/message-grid-transfer.js');
 $rootId = 'messagehub_templates_' . bin2hex(random_bytes(8));
-$json = static fn($value): string => json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+$json = static fn($value): string => json_encode(
+	$value,
+	JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR
+);
 $transportOptions = is_array($this->_['transport_options'] ?? null) ? $this->_['transport_options'] : [];
 $translations = is_array($this->_['translations'] ?? null) ? $this->_['translations'] : [];
 $gridStrings = is_array($this->_['grid_strings'] ?? null) ? $this->_['grid_strings'] : [];
@@ -81,7 +99,12 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 
 <div class="messagehub-shell" id="<?= $e($rootId) ?>">
 	<h1><?php echo $e($t('title', 'Message templates')); ?></h1>
-	<p><?php echo $e($t('lead', 'Message templates define stable message types, labels, descriptions and optional default transports.')); ?></p>
+	<p><?php echo $e(
+		$t(
+			'lead',
+			'Message templates define stable message types, labels, descriptions and optional default transports.'
+		)
+	); ?></p>
 	<div class="messagehub-grid">
 		<div id="messagehub-template-grid"></div>
 		<div id="messagehub-template-output" class="messagehub-output mg-action-status" role="status"></div>
@@ -94,9 +117,19 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		<input type="hidden" id="messagehub-template-id" />
 		<div class="messagehub-form-row-inline">
 			<label class="messagehub-form-row">
-				<span class="messagehub-form-label"><?php echo $e($t('message_type_id', 'Message type ID')); ?></span>
+				<span class="messagehub-form-label"><?php echo $e(
+					$t(
+						'message_type_id',
+						'Message type ID'
+					)
+				); ?></span>
 				<input type="text" id="messagehub-template-type-name" class="messagehub-form-input" autocomplete="off" />
-				<span class="messagehub-form-hint"><?php echo $e($t('message_type_hint', 'Stable provider identifier. It cannot be changed after the template is created.')); ?></span>
+				<span class="messagehub-form-hint"><?php echo $e(
+					$t(
+						'message_type_hint',
+						'Stable provider identifier. It cannot be changed after the template is created.'
+					)
+				); ?></span>
 			</label>
 			<label class="messagehub-form-row">
 				<span class="messagehub-form-label"><?php echo $e($t('label', 'Label')); ?></span>
@@ -106,14 +139,35 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 		</div>
 		<div class="messagehub-form-row-inline">
 			<label class="messagehub-form-row">
-				<span class="messagehub-form-label"><?php echo $e($t('default_transport', 'Default transport')); ?></span>
+				<span class="messagehub-form-label"><?php echo $e(
+					$t(
+						'default_transport',
+						'Default transport'
+					)
+				); ?></span>
 				<select id="messagehub-template-default-transport" class="messagehub-form-select">
-					<option value=""><?php echo $e($t('use_system_default', 'Use system default')); ?></option>
+					<option value=""><?php echo $e(
+						$t(
+							'use_system_default',
+							'Use system default'
+						)
+					); ?></option>
 					<?php foreach($transportOptions as $transportOption) { ?>
-						<option value="<?php echo htmlspecialchars((string)($transportOption['value'] ?? ''), ENT_QUOTES); ?>"><?php echo htmlspecialchars((string)($transportOption['label'] ?? $transportOption['value'] ?? ''), ENT_QUOTES); ?></option>
+						<option value="<?php echo htmlspecialchars(
+							(string)($transportOption['value'] ?? ''),
+							ENT_QUOTES
+						); ?>"><?php echo htmlspecialchars(
+							(string)($transportOption['label'] ?? $transportOption['value'] ?? ''),
+							ENT_QUOTES
+						); ?></option>
 					<?php } ?>
 				</select>
-				<span class="messagehub-form-hint"><?php echo $e($t('default_transport_hint', 'Leave empty to use the system-wide default transport.')); ?></span>
+				<span class="messagehub-form-hint"><?php echo $e(
+					$t(
+						'default_transport_hint',
+						'Leave empty to use the system-wide default transport.'
+					)
+				); ?></span>
 			</label>
 			<label class="messagehub-enabled-field">
 				<input type="checkbox" id="messagehub-template-enabled" />
@@ -143,11 +197,21 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 				<p class="messagehub-form-hint"><?= $e($translations['activation_hint']) ?></p>
 			</fieldset>
 			<label class="messagehub-form-row">
-				<span class="messagehub-form-label"><?php echo $e($t('description', 'Description')); ?></span>
+				<span class="messagehub-form-label"><?php echo $e(
+					$t(
+						'description',
+						'Description'
+					)
+				); ?></span>
 				<textarea id="messagehub-template-description" class="messagehub-form-textarea" spellcheck="false"></textarea>
 			</label>
 		</div>
-		<span class="messagehub-form-hint"><?php echo $e($t('description_hint', 'The technical template ID is generated internally. Scope remains global in the current MessageHub runtime.')); ?></span>
+		<span class="messagehub-form-hint"><?php echo $e(
+			$t(
+				'description_hint',
+				'The technical template ID is generated internally. Scope remains global in the current MessageHub runtime.'
+			)
+		); ?></span>
 	</div>
 </template>
 
@@ -161,8 +225,14 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	const MODULAR_DIALOG_URL = <?php echo json_encode($modularDialogJsUrl, JSON_UNESCAPED_SLASHES); ?>;
 	const I18N = <?php echo json_encode($translations, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
 	const GRID_STRINGS = <?php echo json_encode($gridStrings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
-	const DIALOG_STRINGS = <?php echo json_encode($dialogStrings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>;
-	const TRANSPORT_FILTER_OPTIONS = [{ value: '', label: tr('all_transports', 'All transports') }, ...<?php echo json_encode($transportOptions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>];
+	const DIALOG_STRINGS = <?php echo json_encode(
+		$dialogStrings,
+		JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+	); ?>;
+	const TRANSPORT_FILTER_OPTIONS = [{ value: '', label: tr('all_transports', 'All transports') }, ...<?php echo json_encode(
+		$transportOptions,
+		JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+	); ?>];
 	const BATCH_SIZE = 50;
 	const formats = <?= $json($this->_['formats']) ?>;
 	const exportKeys = <?= $json($this->_['export_fields']) ?>;

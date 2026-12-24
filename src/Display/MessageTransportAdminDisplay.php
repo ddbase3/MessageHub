@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -62,10 +62,12 @@ final class MessageTransportAdminDisplay implements IDisplay {
 			: 'Message transport administration.';
 	}
 	public function getOutput(string $out = 'html', bool $final = false): string {
-		if (!$this->settingsAuthorization->decide(new AuthorizationRequest(
-			$this->settingsAuthorization->getDefaultAuthority(),
-			Permission::for('feature', \Base3\MessageHub\SettingsTab\MessagetransportadminSettingsTab::getName())
-		))->isAllowed()) {
+		if (!$this->settingsAuthorization->decide(
+			new AuthorizationRequest(
+				$this->settingsAuthorization->getDefaultAuthority(),
+				Permission::for('feature', \Base3\MessageHub\SettingsTab\MessagetransportadminSettingsTab::getName())
+			)
+		)->isAllowed()) {
 			http_response_code(403);
 			return '';
 		}
@@ -90,7 +92,15 @@ final class MessageTransportAdminDisplay implements IDisplay {
 		$this->view->assign('grid_strings', $gridStrings);
 		$this->view->assign('dialog_strings', $dialogStrings);
 		$this->view->assign('schema_translations', $schemaTranslations);
-		$this->view->assign('service', $this->linkTargetService->getLink(['name' => self::getName(), 'out' => 'json']));
+		$this->view->assign(
+			'service',
+			$this->linkTargetService->getLink(
+				[
+					'name' => self::getName(),
+					'out' => 'json'
+				]
+			)
+		);
 		$this->view->assign('resolve', fn($src) => $this->assetResolver->resolve((string)$src));
 		return $this->view->loadTemplate();
 	}
@@ -117,7 +127,13 @@ final class MessageTransportAdminDisplay implements IDisplay {
 				$name = trim((string)($payload['name'] ?? ''));
 				$settings = $payload['settings'] ?? [];
 				if(!$this->hasTransport($name) || !is_array($settings)) {
-					return $this->json(['ok' => false, 'error' => 'Invalid transport settings payload.'], $final);
+					return $this->json(
+						[
+							'ok' => false,
+							'error' => 'Invalid transport settings payload.'
+						],
+						$final
+					);
 				}
 
 				$currentSettings = $this->settingsStore->get('messaging_transports', $name, []);
@@ -135,7 +151,13 @@ final class MessageTransportAdminDisplay implements IDisplay {
 			if(($payload['mode'] ?? '') === 'set-enabled') {
 				$name = trim((string)($payload['name'] ?? ''));
 				if(!$this->hasTransport($name)) {
-					return $this->json(['ok' => false, 'error' => 'Unknown message transport.'], $final);
+					return $this->json(
+						[
+							'ok' => false,
+							'error' => 'Unknown message transport.'
+						],
+						$final
+					);
 				}
 
 				$settings = $this->settingsStore->get('messaging_transports', $name, []);
@@ -143,30 +165,52 @@ final class MessageTransportAdminDisplay implements IDisplay {
 				$this->settingsStore->set('messaging_transports', $name, $settings);
 				$this->settingsStore->save();
 
-				return $this->json([
-					'ok' => true,
-					'mode' => 'set-enabled',
-					'name' => $name,
-					'enabled' => $settings['enabled']
-				], $final);
+				return $this->json(
+					[
+						'ok' => true,
+						'mode' => 'set-enabled',
+						'name' => $name,
+						'enabled' => $settings['enabled']
+					],
+					$final
+				);
 			}
 
 			if(($payload['mode'] ?? '') === 'reset-transport') {
 				$name = trim((string)($payload['name'] ?? ''));
 				if(!$this->hasTransport($name)) {
-					return $this->json(['ok' => false, 'error' => 'Unknown message transport.'], $final);
+					return $this->json(
+						[
+							'ok' => false,
+							'error' => 'Unknown message transport.'
+						],
+						$final
+					);
 				}
 
 				$this->settingsStore->remove('messaging_transports', $name);
 				$this->settingsStore->save();
 
-				return $this->json(['ok' => true, 'mode' => 'reset-transport', 'name' => $name], $final);
+				return $this->json(
+					[
+						'ok' => true,
+						'mode' => 'reset-transport',
+						'name' => $name
+					],
+					$final
+				);
 			}
 
 			if(($payload['mode'] ?? '') === 'save-default') {
 				$name = trim((string)($payload['default_transport'] ?? ''));
 				if(!$this->hasTransport($name)) {
-					return $this->json(['ok' => false, 'error' => 'Unknown message transport.'], $final);
+					return $this->json(
+						[
+							'ok' => false,
+							'error' => 'Unknown message transport.'
+						],
+						$final
+					);
 				}
 
 				$settings = $this->settingsStore->get('messaging', 'default', []);
@@ -183,7 +227,9 @@ final class MessageTransportAdminDisplay implements IDisplay {
 		}
 	}
 
-	/** List and export share the same authorized registry, filter, sort and page semantics. */
+	/**
+	 * List and export share the same authorized registry, filter, sort and page semantics.
+	 */
 	private function listPage(array $request): array {
 		return $this->pageResponse($this->listPageFromRows($this->loadRows(), $request), $request);
 	}
@@ -203,8 +249,14 @@ final class MessageTransportAdminDisplay implements IDisplay {
 				'is_enabled' => $this->isTransportEnabled($settings, $schema) ? 1 : 0,
 				'is_default' => $name === $this->transportRegistry->getDefaultTransportName() ? 1 : 0,
 				'settings_summary' => $transport->getSettingsSummary($settings),
-				'schema_json' => json_encode($schema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT),
-				'settings_json' => json_encode($settings, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT)
+				'schema_json' => json_encode(
+					$schema,
+					JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT
+				),
+				'settings_json' => json_encode(
+					$settings,
+					JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT
+				)
 			];
 		}
 

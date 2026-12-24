@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of MessageHub for BASE3 Framework.
+ *
+ * MessageHub implements queue-based messaging for BASE3 applications.
+ * It manages templates, retries, deliveries and transport discovery.
+ * Transport-neutral contracts are defined by MessagingFoundation.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/messagehub
+ * https://github.com/ddbase3/MessageHub
+ **********************************************************************/
+
 namespace Base3\MessageHub\Display;
 
 use Base3\ResourceFoundation\Api\IReportExporter;
@@ -13,7 +28,10 @@ trait MessageGridTrait {
 	private function exporters(): array {
 		$result = [];
 		foreach (['json', 'csv'] as $name) {
-			$exporter = $this->classMap->getInstanceByInterfaceName(IReportExporter::class, $name . 'reportexporter');
+			$exporter = $this->classMap->getInstanceByInterfaceName(
+				IReportExporter::class,
+				$name . 'reportexporter'
+			);
 			if ($exporter instanceof IReportExporter) $result[$name] = $exporter;
 		}
 		return $result;
@@ -24,7 +42,9 @@ trait MessageGridTrait {
 		$this->view->assign('export_fields', self::EXPORT_FIELDS);
 	}
 
-	/** Call only after feature and session checks. The list owner scopes every row. */
+	/**
+	 * Call only after feature and session checks. The list owner scopes every row.
+	 */
 	private function exportRecords(array $data): array {
 		$exporter = $this->exporters()[$data['format'] ?? ''] ?? null;
 		$fields = $data['fields'] ?? [];
@@ -41,7 +61,10 @@ trait MessageGridTrait {
 		if ($scope === 'selected') {
 			$ids = $data['ids'] ?? [];
 			if (!is_array($ids) || !array_is_list($ids) || !$ids || count($ids) > 250
-				|| array_filter($ids, 'is_string') !== $ids || count(array_unique($ids)) !== count($ids)) {
+				|| array_filter(
+					$ids,
+					'is_string'
+				) !== $ids || count(array_unique($ids)) !== count($ids)) {
 				throw new InvalidArgumentException();
 			}
 			$request['ids'] = $ids;
@@ -49,7 +72,13 @@ trait MessageGridTrait {
 		$request['allFolders'] = $scope !== 'filtered';
 		$page = $this->listPage($request);
 		if ($page['total'] > 250 || count($page['data']) !== $page['total']
-			|| ($ids && (count($ids) !== $page['total'] || array_diff($ids, array_column($page['data'], $this->recordIdKey()))))) {
+			|| ($ids && (count($ids) !== $page['total'] || array_diff(
+				$ids,
+				array_column(
+					$page['data'],
+					$this->recordIdKey()
+				)
+			)))) {
 			throw new InvalidArgumentException();
 		}
 		$rows = [];

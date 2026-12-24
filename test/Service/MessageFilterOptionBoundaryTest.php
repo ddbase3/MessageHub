@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -38,19 +38,24 @@ final class MessageFilterOptionBoundaryTest extends TestCase {
 	public function testMixedFilterRowsKeepTrimmedScalarsAndIgnoreMissingValues(): void {
 		$database = $this->createStub(IDatabase::class);
 		$database->method('singleQuery')->willReturn(['present' => true]);
-		$database->method('multiQuery')->willReturn([
-			['value' => "  admin  "],
-			['value' => 0],
-			['value' => ' '],
-			['value' => null],
-			['value' => 'urgent']
-		]);
+		$database->method('multiQuery')->willReturn(
+			[
+				['value' => "  admin  "],
+				['value' => 0],
+				['value' => ' '],
+				['value' => null],
+				['value' => 'urgent']
+			]
+		);
 		$service = new MessageFilterOptionService($database);
-		self::assertSame([
-			['value' => 'admin', 'label' => 'admin'],
-			['value' => '0', 'label' => '0'],
-			['value' => 'urgent', 'label' => 'urgent']
-		], $service->getQueueTypeOptions());
+		self::assertSame(
+			[
+				['value' => 'admin', 'label' => 'admin'],
+				['value' => '0', 'label' => '0'],
+				['value' => 'urgent', 'label' => 'urgent']
+			],
+			$service->getQueueTypeOptions()
+		);
 	}
 
 	public function testFilterDatabaseFailurePropagatesInsteadOfShowingStaleOptions(): void {

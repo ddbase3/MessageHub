@@ -1,12 +1,30 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of MessageHub for BASE3 Framework.
+ *
+ * MessageHub implements queue-based messaging for BASE3 applications.
+ * It manages templates, retries, deliveries and transport discovery.
+ * Transport-neutral contracts are defined by MessagingFoundation.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/messagehub
+ * https://github.com/ddbase3/MessageHub
+ **********************************************************************/
+
 $resolve = $this->_['resolve'];
 $modularGridCssUrl = (string) $resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css');
 $modularGridJsUrl = (string) $resolve('plugin/ClientStack/assets/modulargrid/index.js');
 $serviceUrl = (string) $this->_['service'];
 $rootId = 'messagehub_queue_' . bin2hex(random_bytes(8));
 $transferUrl = (string)$resolve('plugin/MessageHub/assets/message-grid-transfer.js');
-$json = static fn($value): string => json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+$json = static fn($value): string => json_encode(
+	$value,
+	JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR
+);
 $transportFilterOptions = is_array($this->_['transport_filter_options'] ?? null) ? $this->_['transport_filter_options'] : [];
 $typeFilterOptions = is_array($this->_['type_filter_options'] ?? null) ? $this->_['type_filter_options'] : [];
 $translations = is_array($this->_['translations'] ?? null) ? $this->_['translations'] : [];
@@ -73,8 +91,14 @@ $t = static fn(string $key, string $fallback): string => trim((string)($translat
 	observer.observe(document.body, { childList: true, subtree: true });
 	window.addEventListener('pagehide', destroy, { once: true });
 	try {
-		const TRANSPORT_FILTER_OPTIONS = [{ value: '', label: tr('all_transports', 'All transports') }, ...<?php echo json_encode($transportFilterOptions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>];
-		const TYPE_FILTER_OPTIONS = [{ value: '', label: tr('all_types', 'All types') }, ...<?php echo json_encode($typeFilterOptions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>];
+		const TRANSPORT_FILTER_OPTIONS = [{ value: '', label: tr('all_transports', 'All transports') }, ...<?php echo json_encode(
+			$transportFilterOptions,
+			JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+		); ?>];
+		const TYPE_FILTER_OPTIONS = [{ value: '', label: tr('all_types', 'All types') }, ...<?php echo json_encode(
+			$typeFilterOptions,
+			JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+		); ?>];
 		function tr(key, fallback, replacements = {}) { let text = String(I18N[key] || fallback || key); Object.entries(replacements).forEach(([name, value]) => { text = text.split('{' + name + '}').join(String(value)); }); return text; }
 		function getText(value, placeholder = '-') { if(value === null || value === undefined || value === '') { return placeholder; } return String(value); }
 		function setLog(message) { const element = status; if(!element) { return; } element.replaceChildren(); const label = document.createElement('strong'); label.textContent = tr('last_action', 'Last action:'); element.appendChild(label); element.appendChild(document.createTextNode(' ' + getText(message, tr('none_label', 'None')))); }

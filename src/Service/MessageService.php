@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -31,19 +31,34 @@ final class MessageService implements IMessageService {
 		private readonly IMessageTransportRegistry $transportRegistry
 	) {}
 
-	public function notify(Message $message, int|string $userId, bool $immediate = false, ?int $notBefore = null): array {
+	public function notify(
+		Message $message,
+		int|string $userId,
+		bool $immediate = false,
+		?int $notBefore = null
+	): array {
 		if ($message->getRecipients() !== []) throw new \RuntimeException('Personal messages cannot have explicit addresses.');
 		$userId = (string)$userId;
 		$user = $this->preferences->recipient($userId);
 		$targets = $this->preferences->destinations($user, $message);
 		if (!$targets) return [];
-		$message = $message->withMetadata(['notification_id' => bin2hex(random_bytes(16)),
-			'notification_user' => ['id' => $userId, 'owner' => $this->preferences->owner($user)]]);
+		$message = $message->withMetadata(
+			[
+				'notification_id' => bin2hex(random_bytes(16)),
+				'notification_user' => ['id' => $userId, 'owner' => $this->preferences->owner($user)]
+			]
+		);
 		$jobs = [];
 		foreach ($targets as $name => $address) {
-			$jobs[$name] = $message->withRecipients([new \Base3\MessagingFoundation\Dto\MessageAddress(
-				$name === 'inapp' ? 'user' : 'to', $address, (string)$user->name
-			)]);
+			$jobs[$name] = $message->withRecipients(
+				[
+					new \Base3\MessagingFoundation\Dto\MessageAddress(
+						$name === 'inapp' ? 'user' : 'to',
+						$address,
+						(string)$user->name
+					)
+				]
+			);
 		}
 		$ids = $this->queueService->enqueueBatch($jobs, $immediate ? 1 : 100, $immediate ? time() : $notBefore);
 		if ($immediate) {
@@ -52,7 +67,12 @@ final class MessageService implements IMessageService {
 		return $ids;
 	}
 
-	public function enqueue(Message $message, string $transportName = '', int $priority = 100, ?int $notBefore = null): string {
+	public function enqueue(
+		Message $message,
+		string $transportName = '',
+		int $priority = 100,
+		?int $notBefore = null
+	): string {
 		$transportName = $this->selectedTransport($message, $transportName);
 		return $this->queueService->enqueue($message, $transportName, $priority, $notBefore);
 	}

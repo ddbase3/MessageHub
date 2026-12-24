@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -32,14 +32,25 @@ final class LocalTransportCompletionTest extends TestCase {
 		self::assertSame('Null (discard)', $transport->getLabel());
 		self::assertTrue($transport->supports($message));
 		self::assertSame('Messages are discarded successfully.', $transport->getSettingsSummary());
-		self::assertSame('Messages are discarded successfully | Reason: auditing',
-			$transport->getSettingsSummary(['reason' => '  auditing  ']));
-		self::assertSame('Messages are discarded successfully.', $transport->getSettingsSummary(['reason' => ['invalid']]));
+		self::assertSame(
+			'Messages are discarded successfully | Reason: auditing',
+			$transport->getSettingsSummary(['reason' => '  auditing  '])
+		);
+		self::assertSame(
+			'Messages are discarded successfully.',
+			$transport->getSettingsSummary(['reason' => ['invalid']])
+		);
 		foreach(['false', 'off', 0, false, 'none'] as $disabled) {
 			self::assertFalse($transport->send($message, ['enabled' => $disabled])->isSuccess());
 		}
 		foreach(['YES', ' enabled ', 'on', true, 1] as $enabled) {
-			$result = $transport->send($message, ['enabled' => $enabled, 'reason' => '  intentionally discarded  ']);
+			$result = $transport->send(
+				$message,
+				[
+					'enabled' => $enabled,
+					'reason' => '  intentionally discarded  '
+				]
+			);
 			self::assertTrue($result->isSuccess());
 			self::assertSame('intentionally discarded', $result->getDetails()['reason']);
 			self::assertTrue($result->getDetails()['discarded']);

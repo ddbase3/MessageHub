@@ -1,10 +1,28 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of MessageHub for BASE3 Framework.
+ *
+ * MessageHub implements queue-based messaging for BASE3 applications.
+ * It manages templates, retries, deliveries and transport discovery.
+ * Transport-neutral contracts are defined by MessagingFoundation.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/messagehub
+ * https://github.com/ddbase3/MessageHub
+ **********************************************************************/
+
 $resolve = $this->_['resolve'];
 $t = $this->_['translations'];
 $id = 'message_grid_' . bin2hex(random_bytes(8));
 $e = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-$json = static fn($value): string => json_encode($value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR);
+$json = static fn($value): string => json_encode(
+	$value,
+	JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_THROW_ON_ERROR
+);
 ?>
 <link rel="stylesheet" href="<?= $e($resolve('plugin/ClientStack/assets/modulargrid/styles/modulargrid.css')) ?>">
 <link rel="stylesheet" href="<?= $e($resolve('plugin/ClientStack/assets/modulardialog/styles/modulardialog.css')) ?>">

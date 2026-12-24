@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -26,6 +26,13 @@ final class SmtpClientTest extends TestCase {
 	public function testMissingHostIsRejectedBeforeAnyNetworkConnection(): void {
 		$this->expectException(RuntimeException::class);
 		$this->expectExceptionMessage('SMTP host is not configured.');
-		(new SmtpClient())->send(['from' => 'from@example.test', 'recipients' => ['to@example.test'], 'raw' => 'Body'], []);
+		(new SmtpClient())->send(
+			[
+				'from' => 'from@example.test',
+				'recipients' => ['to@example.test'],
+				'raw' => 'Body'
+			],
+			[]
+		);
 	}
 }

@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of MessageHub for BASE3 Framework.
+ *
+ * MessageHub implements queue-based messaging for BASE3 applications.
+ * It manages templates, retries, deliveries and transport discovery.
+ * Transport-neutral contracts are defined by MessagingFoundation.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/messagehub
+ * https://github.com/ddbase3/MessageHub
+ **********************************************************************/
+
 namespace Base3\MessageHub\Job;
 
 use Base3\CoreFoundation\Configuration\Api\IConfiguration;
@@ -12,7 +27,9 @@ use Base3\MessageHub\Service\MailingService;
 use Base3\MessagingFoundation\Api\IMailingDefinition;
 use Throwable;
 
-/** Single job under MasterWorker. Never invoked synchronously by a display. */
+/**
+ * Single job under MasterWorker. Never invoked synchronously by a display.
+ */
 final class MessageHubMailingWorkerJob implements IJob {
 	private const LIMIT = 20;
 
@@ -49,7 +66,13 @@ final class MessageHubMailingWorkerJob implements IJob {
 					$this->state->set(self::key($id, 'status'), 'error');
 					$this->state->flush();
 				} catch (Throwable) {}
-				$this->logger->warning('Mailing execution failed', ['scope' => 'messagehub', 'mailing' => $id]);
+				$this->logger->warning(
+					'Mailing execution failed',
+					[
+						'scope' => 'messagehub',
+						'mailing' => $id
+					]
+				);
 			}
 		}
 		return 'Mailing runs completed: ' . $completed;
@@ -77,7 +100,13 @@ final class MessageHubMailingWorkerJob implements IJob {
 		$due = $policy->shouldRun($job);
 		if (!is_array($run)) {
 			if (!$requested && !$due) return false;
-			$run = ['id' => bin2hex(random_bytes(16)), 'time' => time(), 'cursor' => '', 'manual' => $requested ? $request : null, 'phase' => 'generate'];
+			$run = [
+				'id' => bin2hex(random_bytes(16)),
+				'time' => time(),
+				'cursor' => '',
+				'manual' => $requested ? $request : null,
+				'phase' => 'generate'
+			];
 			$this->state->set($runKey, $run);
 			$this->state->flush();
 			if ($this->state->get($runKey) !== $run) throw new \RuntimeException('Run marker unavailable.');
@@ -90,7 +119,14 @@ final class MessageHubMailingWorkerJob implements IJob {
 				if (strcmp($owner, $run['cursor']) <= 0) continue;
 				if ($count >= self::LIMIT) return false;
 				if ($row['reason'] === 'eligible') {
-					$this->service->queue($definition, $settings['configuration'], $row['user'], $run['id'], $run['time'], 'regular');
+					$this->service->queue(
+						$definition,
+						$settings['configuration'],
+						$row['user'],
+						$run['id'],
+						$run['time'],
+						'regular'
+					);
 				}
 				// Durable after every accepted recipient. Queue PK is the
 				// authoritative duplicate guard if the process dies before this.

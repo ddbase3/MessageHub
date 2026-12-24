@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -30,7 +30,12 @@ final class MessageRenderer implements IMessageRenderer {
 		private readonly IMessageVariantRepository $variantRepository
 	) {}
 
-	public function render(string $typeName, string $language, array $context = [], string $transportName = ''): Message {
+	public function render(
+		string $typeName,
+		string $language,
+		array $context = [],
+		string $transportName = ''
+	): Message {
 		$template = $this->templateRepository->getByType($typeName);
 
 		if($template === null || !$template->isEnabled()) {
@@ -54,14 +59,26 @@ final class MessageRenderer implements IMessageRenderer {
 		$bodyText = $this->replacePlaceholders($variant->getBodyText(), $context);
 		$bodyHtml = $this->replacePlaceholders($variant->getBodyHtml(), $context, true);
 
-		return new Message($typeName, $subject, $bodyText, $bodyHtml, [], [], '', '', '', '', [
-			'template_id' => $template->getId(),
-			'variant_id' => $variant->getId(),
-			'language' => $variant->getLanguage(),
-			'requested_language' => $requestedLanguage,
-			'fallback_used' => $fallbackUsed,
-			'transport_name' => $transportName !== '' ? $transportName : $template->getDefaultTransport()
-		]);
+		return new Message(
+			$typeName,
+			$subject,
+			$bodyText,
+			$bodyHtml,
+			[],
+			[],
+			'',
+			'',
+			'',
+			'',
+			[
+				'template_id' => $template->getId(),
+				'variant_id' => $variant->getId(),
+				'language' => $variant->getLanguage(),
+				'requested_language' => $requestedLanguage,
+				'fallback_used' => $fallbackUsed,
+				'transport_name' => $transportName !== '' ? $transportName : $template->getDefaultTransport()
+			]
+		);
 	}
 
 	private function replacePlaceholders(string $text, array $context, bool $html = false): string {

@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -45,25 +45,51 @@ final class MessageDeliveryServiceTest extends TestCase {
 		$registry->method('getTransport')->willReturn(new NullMessageTransport());
 		$registry->method('getTransportSettings')->willReturn(['reason' => 'testing']);
 		$deliveries = $this->createMock(IMessageDeliveryRepository::class);
-		$deliveries->expects(self::once())->method('create')->with($queue, $queue->getMessage())->willReturn('d1');
-		$deliveries->expects(self::once())->method('finish')->with('d1', self::callback(function(MessageDeliveryResult $result): bool {
+		$deliveries->expects(self::once())->method('create')->with(
+			$queue,
+			$queue->getMessage()
+		)->willReturn('d1');
+		$deliveries->expects(self::once())->method('finish')->with(
+			'd1',
+			self::callback(
+				function(MessageDeliveryResult $result): bool {
 			self::assertTrue($result->isSuccess());
 			self::assertSame('testing', $result->getDetails()['reason']);
 			return true;
-		}));
+		}
+			)
+		);
 		$queues = $this->createMock(IMessageQueueRepository::class);
 		$queues->expects(self::once())->method('markSent')->with('q1');
 		$queues->expects(self::never())->method('markFailed');
 		$events = $this->createMock(IEventManager::class);
-		$events->expects(self::once())->method('fire')->with(self::callback(function(object $event): bool {
+		$events->expects(self::once())->method('fire')->with(
+			self::callback(
+				function(object $event): bool {
 			self::assertInstanceOf(MessageSentEvent::class, $event);
 			self::assertSame('q1', $event->getQueueId());
 			self::assertSame('d1', $event->getDeliveryId());
 			return true;
-		}))->willReturn([]);
+		}
+			)
+		)->willReturn([]);
 		$logger = $this->createMock(ILogger::class);
-		$logger->expects(self::once())->method('info')->with('Message delivery succeeded', self::arrayHasKey('delivery_id'));
-		self::assertSame('d1', (new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $registry, $deliveries, $queues, $events, $logger))->deliver($queue));
+		$logger->expects(self::once())->method('info')->with(
+			'Message delivery succeeded',
+			self::arrayHasKey('delivery_id')
+		);
+		self::assertSame(
+			'd1',
+			(new MessageDeliveryService(
+				$this->preferences(),
+				$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+				$registry,
+				$deliveries,
+				$queues,
+				$events,
+				$logger
+			))->deliver($queue)
+		);
 	}
 
 	public function testMissingTransportRecordsFailureAndRetry(): void {
@@ -72,16 +98,36 @@ final class MessageDeliveryServiceTest extends TestCase {
 		$registry->method('getTransport')->willReturn(null);
 		$deliveries = $this->createMock(IMessageDeliveryRepository::class);
 		$deliveries->expects(self::once())->method('create')->willReturn('d2');
-		$deliveries->expects(self::once())->method('finish')->with('d2', self::callback(function(MessageDeliveryResult $result): bool {
+		$deliveries->expects(self::once())->method('finish')->with(
+			'd2',
+			self::callback(
+				function(MessageDeliveryResult $result): bool {
 			self::assertFalse($result->isSuccess());
 			self::assertSame('Message transport not found: missing', $result->getMessage());
 			return true;
-		}));
+		}
+			)
+		);
 		$queues = $this->createMock(IMessageQueueRepository::class);
-		$queues->expects(self::once())->method('markFailed')->with('q1', 'Message transport not found: missing', 300);
+		$queues->expects(self::once())->method('markFailed')->with(
+			'q1',
+			'Message transport not found: missing',
+			300
+		);
 		$events = $this->createMock(IEventManager::class);
 		$events->expects(self::once())->method('fire')->with(self::isInstanceOf(MessageFailedEvent::class))->willReturn([]);
-		self::assertSame('d2', (new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $registry, $deliveries, $queues, $events, $this->createStub(ILogger::class)))->deliver($queue));
+		self::assertSame(
+			'd2',
+			(new MessageDeliveryService(
+				$this->preferences(),
+				$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+				$registry,
+				$deliveries,
+				$queues,
+				$events,
+				$this->createStub(ILogger::class)
+			))->deliver($queue)
+		);
 	}
 
 	public function testDisabledTransportIsRecordedAsFailure(): void {
@@ -90,24 +136,51 @@ final class MessageDeliveryServiceTest extends TestCase {
 		$registry->method('getTransportSettings')->willReturn(['enabled' => false]);
 		$deliveries = $this->createMock(IMessageDeliveryRepository::class);
 		$deliveries->method('create')->willReturn('d3');
-		$deliveries->expects(self::once())->method('finish')->with('d3', self::callback(function(MessageDeliveryResult $result): bool {
+		$deliveries->expects(self::once())->method('finish')->with(
+			'd3',
+			self::callback(
+				function(MessageDeliveryResult $result): bool {
 			self::assertFalse($result->isSuccess());
 			self::assertSame('Null transport is disabled.', $result->getMessage());
 			return true;
-		}));
+		}
+			)
+		);
 		$queueRepository = $this->createMock(IMessageQueueRepository::class);
-		$queueRepository->expects(self::once())->method('markFailed')->with('q1', 'Null transport is disabled.', 300);
+		$queueRepository->expects(self::once())->method('markFailed')->with(
+			'q1',
+			'Null transport is disabled.',
+			300
+		);
 		$logger = $this->createMock(ILogger::class);
-		$logger->expects(self::once())->method('warning')->with('Message delivery failed', self::arrayHasKey('error'));
-		$service = new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $registry, $deliveries, $queueRepository, $this->createStub(IEventManager::class), $logger);
+		$logger->expects(self::once())->method('warning')->with(
+			'Message delivery failed',
+			self::arrayHasKey('error')
+		);
+		$service = new MessageDeliveryService(
+			$this->preferences(),
+			$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+			$registry,
+			$deliveries,
+			$queueRepository,
+			$this->createStub(IEventManager::class),
+			$logger
+		);
 		self::assertSame('d3', $service->deliver($this->message()));
 	}
 
 	public function testProcessingBatchCountsClaimedMessages(): void {
 		$repository = $this->createStub(IMessageQueueRepository::class);
 		$repository->method('claimNext')->willReturn([]);
-		$service = new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $this->createStub(IMessageTransportRegistry::class),
-			$this->createStub(IMessageDeliveryRepository::class), $repository, $this->createStub(IEventManager::class), $this->createStub(ILogger::class));
+		$service = new MessageDeliveryService(
+			$this->preferences(),
+			$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+			$this->createStub(IMessageTransportRegistry::class),
+			$this->createStub(IMessageDeliveryRepository::class),
+			$repository,
+			$this->createStub(IEventManager::class),
+			$this->createStub(ILogger::class)
+		);
 		self::assertSame(0, $service->processBatch());
 	}
 
@@ -122,32 +195,60 @@ final class MessageDeliveryServiceTest extends TestCase {
 		$deliveries->method('create')->willReturn('delivery-default');
 		$queues = $this->createMock(IMessageQueueRepository::class);
 		$queues->expects(self::once())->method('markSent')->with('q1');
-		$service = new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $registry, $deliveries, $queues,
-			$this->createStub(IEventManager::class), $this->createStub(ILogger::class));
+		$service = new MessageDeliveryService(
+			$this->preferences(),
+			$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+			$registry,
+			$deliveries,
+			$queues,
+			$this->createStub(IEventManager::class),
+			$this->createStub(ILogger::class)
+		);
 		self::assertSame('delivery-default', $service->deliver($queued));
 	}
 
 	public function testTransportConfigurationExceptionIsRecordedWithoutLeavingQueueProcessing(): void {
 		$registry = $this->createStub(IMessageTransportRegistry::class);
 		$registry->method('getTransport')->willReturn(new NullMessageTransport());
-		$registry->method('getTransportSettings')->willReturnCallback(static function(): array {
+		$registry->method('getTransportSettings')->willReturnCallback(
+			static function(): array {
 			throw new \RuntimeException('credential store unavailable');
-		});
+		}
+		);
 		$deliveries = $this->createMock(IMessageDeliveryRepository::class);
 		$deliveries->method('create')->willReturn('delivery-error');
-		$deliveries->expects(self::once())->method('finish')->with('delivery-error', self::callback(function(MessageDeliveryResult $result): bool {
+		$deliveries->expects(self::once())->method('finish')->with(
+			'delivery-error',
+			self::callback(
+				function(MessageDeliveryResult $result): bool {
 			self::assertFalse($result->isSuccess());
 			self::assertSame('credential store unavailable', $result->getMessage());
 			self::assertSame(\RuntimeException::class, $result->getDetails()['exception']);
 			return true;
-		}));
+		}
+			)
+		);
 		$queues = $this->createMock(IMessageQueueRepository::class);
 		$queues->expects(self::once())->method('markFailed')->with('q1', 'credential store unavailable', 300);
 		$events = $this->createMock(IEventManager::class);
 		$events->expects(self::once())->method('fire')->with(self::isInstanceOf(MessageFailedEvent::class))->willReturn([]);
 		$logger = $this->createMock(ILogger::class);
-		$logger->expects(self::once())->method('warning')->with('Message delivery failed', self::arrayHasKey('error'));
-		self::assertSame('delivery-error', (new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $registry, $deliveries, $queues, $events, $logger))->deliver($this->message()));
+		$logger->expects(self::once())->method('warning')->with(
+			'Message delivery failed',
+			self::arrayHasKey('error')
+		);
+		self::assertSame(
+			'delivery-error',
+			(new MessageDeliveryService(
+				$this->preferences(),
+				$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+				$registry,
+				$deliveries,
+				$queues,
+				$events,
+				$logger
+			))->deliver($this->message())
+		);
 	}
 
 	public function testBatchProcessesEveryClaimedMessageAndMarksEachSent(): void {
@@ -165,7 +266,15 @@ final class MessageDeliveryServiceTest extends TestCase {
 		$deliveries->expects(self::exactly(2))->method('finish');
 		$events = $this->createMock(IEventManager::class);
 		$events->expects(self::exactly(2))->method('fire')->with(self::isInstanceOf(MessageSentEvent::class))->willReturn([]);
-		$service = new MessageDeliveryService($this->preferences(), $this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $registry, $deliveries, $queue, $events, $this->createStub(ILogger::class));
+		$service = new MessageDeliveryService(
+			$this->preferences(),
+			$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+			$registry,
+			$deliveries,
+			$queue,
+			$events,
+			$this->createStub(ILogger::class)
+		);
 		self::assertSame(2, $service->processBatch(2));
 	}
 

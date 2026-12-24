@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -116,8 +116,10 @@ final class DatabaseMessageDeliveryRepository implements IMessageDeliveryReposit
 		}
 		$this->database->connect();
 		$where = "BINARY JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.notification_user.owner'))=" . $this->quote($ownerKey);
-		$rows = $this->database->multiQuery('SELECT id, queue_id, type_name, transport_name, status, attempts, created_at, updated_at, sent_at, message_json FROM base3_messaging_deliveries WHERE '
-			. $where . ' AND id>' . $this->quote($after) . ' ORDER BY id ASC LIMIT ' . $limit);
+		$rows = $this->database->multiQuery(
+			'SELECT id, queue_id, type_name, transport_name, status, attempts, created_at, updated_at, sent_at, message_json FROM base3_messaging_deliveries WHERE '
+			. $where . ' AND id>' . $this->quote($after) . ' ORDER BY id ASC LIMIT ' . $limit
+		);
 		if ($this->database->isError()) {
 			throw new \RuntimeException('Messaging privacy read failed.');
 		}
@@ -125,8 +127,10 @@ final class DatabaseMessageDeliveryRepository implements IMessageDeliveryReposit
 			$message = $this->serializer->decode((string)$row['message_json']);
 			unset($row['message_json']);
 			$row['message'] = $this->serializer->privacyProjection($message, $ownerKey, $nativeId);
-			$recipients = $this->database->multiQuery('SELECT kind, address, label FROM base3_messaging_recipients WHERE delivery_id='
-				. $this->quote((string)$row['id']) . ' ORDER BY id ASC');
+			$recipients = $this->database->multiQuery(
+				'SELECT kind, address, label FROM base3_messaging_recipients WHERE delivery_id='
+				. $this->quote((string)$row['id']) . ' ORDER BY id ASC'
+			);
 			if ($this->database->isError() || count($recipients) !== 1
 				|| (string)$recipients[0]['address'] !== $row['message']['recipient']['address']
 				|| (string)$recipients[0]['kind'] !== $row['message']['recipient']['kind']) {
@@ -135,7 +139,8 @@ final class DatabaseMessageDeliveryRepository implements IMessageDeliveryReposit
 			$row['recipients'] = $recipients;
 			$row['attachment_rows'] = $this->database->multiQuery(
 				'SELECT filename, mime_type, inline_flag FROM base3_messaging_attachments WHERE delivery_id='
-				. $this->quote((string)$row['id']) . ' ORDER BY id ASC');
+				. $this->quote((string)$row['id']) . ' ORDER BY id ASC'
+			);
 			if ($this->database->isError()) {
 				throw new \RuntimeException('Delivery attachment privacy read failed.');
 			}
@@ -204,7 +209,17 @@ final class DatabaseMessageDeliveryRepository implements IMessageDeliveryReposit
 
 	private function adminRow(array $row): array {
 		return [
-			'id' => (string)$row['id'], 'queue_id' => (string)$row['queue_id'], 'type_name' => (string)$row['type_name'], 'transport_name' => (string)$row['transport_name'], 'subject' => (string)$row['subject'], 'status' => (string)$row['status'], 'attempts' => (int)$row['attempts'], 'error_message' => (string)($row['error_message'] ?? ''), 'created_at' => (string)$row['created_at'], 'updated_at' => (string)$row['updated_at'], 'sent_at' => (string)($row['sent_at'] ?? '')
+			'id' => (string)$row['id'],
+			'queue_id' => (string)$row['queue_id'],
+			'type_name' => (string)$row['type_name'],
+			'transport_name' => (string)$row['transport_name'],
+			'subject' => (string)$row['subject'],
+			'status' => (string)$row['status'],
+			'attempts' => (int)$row['attempts'],
+			'error_message' => (string)($row['error_message'] ?? ''),
+			'created_at' => (string)$row['created_at'],
+			'updated_at' => (string)$row['updated_at'],
+			'sent_at' => (string)($row['sent_at'] ?? '')
 		];
 	}
 }

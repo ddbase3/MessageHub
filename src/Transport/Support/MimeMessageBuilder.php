@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -121,10 +121,12 @@ final class MimeMessageBuilder {
 			$text = trim(strip_tags($html));
 		}
 
-		$attachments = array_values(array_filter(
-			$message->getAttachments(),
-			fn(mixed $attachment): bool => $attachment instanceof MessageAttachment
-		));
+		$attachments = array_values(
+			array_filter(
+				$message->getAttachments(),
+				fn(mixed $attachment): bool => $attachment instanceof MessageAttachment
+			)
+		);
 
 		if($attachments === [] && $html === '') {
 			$headers[] = 'Content-Type: text/plain; charset=UTF-8';

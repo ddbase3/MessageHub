@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -36,10 +36,12 @@ final class MicrosoftTeamsMessageTransport extends AbstractHttpMessageTransport 
 	public function getSettingsSummary(array $settings = []): string {
 		$mode = strtolower($this->readString($settings, 'payload_mode', 'workflow_text'));
 
-		return $this->createSummary([
-			'Webhook URL: ' . ($this->hasConfiguredValue($settings['webhook_url'] ?? null) ? 'configured' : 'not configured'),
-			$mode === 'adaptive_card' ? 'Adaptive Card payload' : 'Workflow text payload'
-		]);
+		return $this->createSummary(
+			[
+				'Webhook URL: ' . ($this->hasConfiguredValue($settings['webhook_url'] ?? null) ? 'configured' : 'not configured'),
+				$mode === 'adaptive_card' ? 'Adaptive Card payload' : 'Workflow text payload'
+			]
+		);
 	}
 
 	public function supports(Message $message, array $settings = []): bool {
@@ -63,7 +65,16 @@ final class MicrosoftTeamsMessageTransport extends AbstractHttpMessageTransport 
 		$mode = strtolower($this->readString($settings, 'payload_mode', 'workflow_text'));
 		$payload = $mode === 'adaptive_card'
 			? $this->buildAdaptiveCardPayload($message)
-			: ['text' => $this->getMessageText($message, $this->readBool($settings, 'include_subject', true))];
+			: [
+				'text' => $this->getMessageText(
+					$message,
+					$this->readBool(
+						$settings,
+						'include_subject',
+						true
+					)
+				)
+			];
 
 		if($mode !== 'adaptive_card' && trim((string)($payload['text'] ?? '')) === '') {
 			return $this->failure('Microsoft Teams transport needs message text.');
@@ -80,17 +91,27 @@ final class MicrosoftTeamsMessageTransport extends AbstractHttpMessageTransport 
 			);
 
 			if(!$response->isSuccessful()) {
-				return $this->failure($this->getHttpError($response, 'Microsoft Teams rejected the message.'), [
-					'status_code' => $response->getStatusCode()
-				]);
+				return $this->failure(
+					$this->getHttpError(
+						$response,
+						'Microsoft Teams rejected the message.'
+					),
+					[
+						'status_code' => $response->getStatusCode()
+					]
+				);
 			}
 
-			return $this->success('Message sent by Microsoft Teams.', '', [
-				'transport' => self::getName(),
-				'payload_mode' => $mode,
-				'status_code' => $response->getStatusCode(),
-				'response' => $this->truncate(trim($response->getBody()), 300)
-			]);
+			return $this->success(
+				'Message sent by Microsoft Teams.',
+				'',
+				[
+					'transport' => self::getName(),
+					'payload_mode' => $mode,
+					'status_code' => $response->getStatusCode(),
+					'response' => $this->truncate(trim($response->getBody()), 300)
+				]
+			);
 		} catch(Throwable $exception) {
 			return $this->failureFromException('Microsoft Teams', $exception);
 		}
@@ -143,16 +164,18 @@ final class MicrosoftTeamsMessageTransport extends AbstractHttpMessageTransport 
 
 		return [
 			'type' => 'message',
-			'attachments' => [[
-				'contentType' => 'application/vnd.microsoft.card.adaptive',
-				'contentUrl' => null,
-				'content' => [
-					'$schema' => 'http://adaptivecards.io/schemas/adaptive-card.json',
-					'type' => 'AdaptiveCard',
-					'version' => '1.2',
-					'body' => $body
+			'attachments' => [
+				[
+					'contentType' => 'application/vnd.microsoft.card.adaptive',
+					'contentUrl' => null,
+					'content' => [
+						'$schema' => 'http://adaptivecards.io/schemas/adaptive-card.json',
+						'type' => 'AdaptiveCard',
+						'version' => '1.2',
+						'body' => $body
+					]
 				]
-			]]
+			]
 		];
 	}
 }

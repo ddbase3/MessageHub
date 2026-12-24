@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -32,7 +32,12 @@ use PHPUnit\Framework\TestCase;
 
 final class MessageDeliveryLogAdminDisplayTest extends TestCase {
 
-	private function display(array $payload, IMessageDeliveryRepository $repository, bool $allowed = true, string $method = 'POST'): MessageDeliveryLogAdminDisplay {
+	private function display(
+		array $payload,
+		IMessageDeliveryRepository $repository,
+		bool $allowed = true,
+		string $method = 'POST'
+	): MessageDeliveryLogAdminDisplay {
 		$request = $this->createStub(IRequest::class);
 		$request->method('getJsonBody')->willReturn($payload);
 		$request->method('server')->willReturn($method);
@@ -48,27 +53,64 @@ final class MessageDeliveryLogAdminDisplayTest extends TestCase {
 				default => null
 			}
 		);
-		return new MessageDeliveryLogAdminDisplay($map, $request, $this->createStub(IMvcView::class),
-			$this->createStub(IAssetResolver::class), $this->createStub(ILinkTargetService::class),
-			$repository, new MessageFilterOptionService($db), $auth);
+		return new MessageDeliveryLogAdminDisplay(
+			$map,
+			$request,
+			$this->createStub(IMvcView::class),
+			$this->createStub(IAssetResolver::class),
+			$this->createStub(ILinkTargetService::class),
+			$repository,
+			new MessageFilterOptionService($db),
+			$auth
+		);
 	}
 
 	public function testDetailsReportPresentAndMissingDelivery(): void {
 		$repository = $this->createMock(IMessageDeliveryRepository::class);
 		$repository->expects(self::once())->method('detail')->with('d1')->willReturn(['id' => 'd1']);
-		$result = json_decode($this->display(['mode' => 'detail', 'id' => 'd1'], $repository)->getOutput('json'), true);
+		$result = json_decode(
+			$this->display(
+				[
+					'mode' => 'detail',
+					'id' => 'd1'
+				],
+				$repository
+			)->getOutput('json'),
+			true
+		);
 		self::assertTrue($result['found']);
 		self::assertSame('d1', $result['detail']['id']);
 		$missing = $this->createStub(IMessageDeliveryRepository::class);
 		$missing->method('detail')->willReturn(null);
-		self::assertFalse(json_decode($this->display(['mode' => 'detail', 'id' => 'not-found'], $missing)->getOutput('json'), true)['found']);
+		self::assertFalse(
+			json_decode(
+				$this->display(
+					[
+						'mode' => 'detail',
+						'id' => 'not-found'
+					],
+					$missing
+				)->getOutput('json'),
+				true
+			)['found']
+		);
 	}
 
 	public function testAccessDeniedNeverQueriesPrivateDeliveryHistory(): void {
 		$repository = $this->createMock(IMessageDeliveryRepository::class);
 		$repository->expects(self::never())->method('detail');
 		try {
-			self::assertSame('', $this->display(['mode' => 'detail', 'id' => 'private'], $repository, false)->getOutput('json'));
+			self::assertSame(
+				'',
+				$this->display(
+					[
+						'mode' => 'detail',
+						'id' => 'private'
+					],
+					$repository,
+					false
+				)->getOutput('json')
+			);
 			self::assertSame(403, http_response_code());
 		} finally { http_response_code(200); }
 	}
@@ -76,7 +118,16 @@ final class MessageDeliveryLogAdminDisplayTest extends TestCase {
 	public function testUnexpectedRepositoryErrorBecomesJsonError(): void {
 		$repository = $this->createStub(IMessageDeliveryRepository::class);
 		$repository->method('detail')->willThrowException(new \RuntimeException('repository unavailable'));
-		$result = json_decode($this->display(['mode' => 'detail', 'id' => 'd1'], $repository)->getOutput('json'), true);
+		$result = json_decode(
+			$this->display(
+				[
+					'mode' => 'detail',
+					'id' => 'd1'
+				],
+				$repository
+			)->getOutput('json'),
+			true
+		);
 		self::assertFalse($result['ok']);
 		self::assertStringContainsString('repository unavailable', $result['error']);
 	}
@@ -84,24 +135,90 @@ final class MessageDeliveryLogAdminDisplayTest extends TestCase {
 	public function testExportUsesAuthorizedListAndRejectsUnknownIdsAndFields(): void {
 		$repository = $this->createMock(IMessageDeliveryRepository::class);
 		$repository->expects(self::never())->method('detail');
-		$repository->method('page')->willReturn(['rows' => [
-			['id' => 'a', 'subject' => 'First', 'error_message' => 'Transport failure', 'recipients' => 'Private'],
-			['id' => 'b', 'subject' => 'Second']
-		], 'total' => 2]);
-		$data = ['mode' => 'export', 'format' => 'json', 'scope' => 'selected',
-			'fields' => ['id', 'error_message'], 'ids' => ['a', 'b'], 'search' => 'no visible match'];
+		$repository->method('page')->willReturn(
+			[
+				'rows' => [
+					[
+						'id' => 'a',
+						'subject' => 'First',
+						'error_message' => 'Transport failure',
+						'recipients' => 'Private'
+					],
+					['id' => 'b', 'subject' => 'Second']
+				],
+				'total' => 2
+			]
+		);
+		$data = [
+			'mode' => 'export',
+			'format' => 'json',
+			'scope' => 'selected',
+			'fields' => ['id', 'error_message'],
+			'ids' => ['a', 'b'],
+			'search' => 'no visible match'
+		];
 		$result = json_decode($this->display($data, $repository)->getOutput('json'), true);
 		self::assertTrue($result['ok']);
 		$rows = json_decode($result['content'], true)['rows'];
 		self::assertSame(['a', 'b'], array_column($rows, 'id'));
 		self::assertSame('Transport failure', $rows[0]['error_message']);
 		self::assertSame(['id', 'error_message'], array_keys($rows[0]));
-		self::assertFalse(json_decode($this->display(array_replace($data, ['ids' => ['absent']]), $repository)->getOutput('json'), true)['ok']);
-		self::assertFalse(json_decode($this->display(array_replace($data, ['fields' => ['recipients']]), $repository)->getOutput('json'), true)['ok']);
-		$filtered = json_decode($this->display(array_replace($data, ['scope' => 'filtered', 'search' => 'First']), $repository)->getOutput('json'), true);
+		self::assertFalse(
+			json_decode(
+				$this->display(
+					array_replace(
+						$data,
+						['ids' => ['absent']]
+					),
+					$repository
+				)->getOutput('json'),
+				true
+			)['ok']
+		);
+		self::assertFalse(
+			json_decode(
+				$this->display(
+					array_replace(
+						$data,
+						['fields' => ['recipients']]
+					),
+					$repository
+				)->getOutput('json'),
+				true
+			)['ok']
+		);
+		$filtered = json_decode(
+			$this->display(
+				array_replace(
+					$data,
+					[
+						'scope' => 'filtered',
+						'search' => 'First'
+					]
+				),
+				$repository
+			)->getOutput('json'),
+			true
+		);
 		self::assertTrue($filtered['ok']);
 		self::assertSame(['a'], array_column(json_decode($filtered['content'], true)['rows'], 'id'));
-		$csv = json_decode($this->display(array_replace($data, ['format' => 'csv', 'scope' => 'all', 'fields' => ['id', 'subject']]), $repository)->getOutput('json'), true);
+		$csv = json_decode(
+			$this->display(
+				array_replace(
+					$data,
+					[
+						'format' => 'csv',
+						'scope' => 'all',
+						'fields' => [
+							'id',
+							'subject'
+						]
+					]
+				),
+				$repository
+			)->getOutput('json'),
+			true
+		);
 		self::assertTrue($csv['ok']);
 		self::assertStringContainsString('a,First', $csv['content']);
 		self::assertStringContainsString('b,Second', $csv['content']);
@@ -115,7 +232,17 @@ final class MessageDeliveryLogAdminDisplayTest extends TestCase {
 			self::assertSame('', $this->display($data, $repository, false)->getOutput('json'));
 			self::assertSame(403, http_response_code());
 		} finally { http_response_code(200); }
-		self::assertFalse(json_decode($this->display($data, $repository, true, 'GET')->getOutput('json'), true)['ok']);
+		self::assertFalse(
+			json_decode(
+				$this->display(
+					$data,
+					$repository,
+					true,
+					'GET'
+				)->getOutput('json'),
+				true
+			)['ok']
+		);
 	}
 
 }

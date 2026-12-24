@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -23,7 +23,14 @@ use PHPUnit\Framework\TestCase;
 final class HttpResponseTest extends TestCase {
 
 	public function testSuccessIsLimitedToTwoHundreds(): void {
-		foreach([199 => false, 200 => true, 204 => true, 299 => true, 300 => false, 500 => false] as $status => $expected) {
+		foreach([
+			199 => false,
+			200 => true,
+			204 => true,
+			299 => true,
+			300 => false,
+			500 => false
+		] as $status => $expected) {
 			self::assertSame($expected, (new HttpResponse($status, ''))->isSuccessful());
 		}
 	}

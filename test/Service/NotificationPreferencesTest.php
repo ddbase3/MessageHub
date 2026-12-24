@@ -1,5 +1,20 @@
 <?php declare(strict_types=1);
 
+/***********************************************************************
+ * This file is part of MessageHub for BASE3 Framework.
+ *
+ * MessageHub implements queue-based messaging for BASE3 applications.
+ * It manages templates, retries, deliveries and transport discovery.
+ * Transport-neutral contracts are defined by MessagingFoundation.
+ *
+ * Developed by Daniel Dahme
+ * Licensed under GPL-3.0-or-later
+ * https://www.gnu.org/licenses/gpl-3.0.en.html
+ *
+ * https://base3.de/v/messagehub
+ * https://github.com/ddbase3/MessageHub
+ **********************************************************************/
+
 namespace Base3\MessageHub\Test\Service;
 
 use Base3\CoreFoundation\Authorization\Api\IAuthorizationService;
@@ -42,26 +57,80 @@ final class NotificationPreferencesTest extends TestCase {
 		$store = $this->createStub(ISettingsStore::class);
 		$store->method('getGroup')->willReturnCallback(fn($group) => $this->records[$group] ?? []);
 		$store->method('get')->willReturnCallback(fn($group, $key) => $this->records[$group][$key] ?? []);
-		$store->method('set')->willReturnCallback(function ($group, $key, $data) { $this->records[$group][$key] = $data; });
-		$store->method('remove')->willReturnCallback(function ($group, $key) { unset($this->records[$group][$key]); });
+		$store->method('set')->willReturnCallback(
+			function (
+				$group,
+				$key,
+				$data
+			) { $this->records[$group][$key] = $data; }
+		);
+		$store->method('remove')->willReturnCallback(
+			function (
+				$group,
+				$key
+			) { unset($this->records[$group][$key]); }
+		);
 		$templates = $this->createStub(IMessageTemplateRepository::class);
-		$this->template = new MessageTemplate('demo', 'demo', 'Demo', allowedTransports: ['inapp','smtp','twiliosms'], defaultTransports: ['inapp']);
+		$this->template = new MessageTemplate(
+			'demo',
+			'demo',
+			'Demo',
+			allowedTransports: [
+				'inapp',
+				'smtp',
+				'twiliosms'
+			],
+			defaultTransports: ['inapp']
+		);
 		$templates->method('getById')->willReturnCallback(fn() => $this->template);
 		$templates->method('getByType')->willReturnCallback(fn() => $this->template);
 		$templates->method('listAll')->willReturnCallback(fn() => [$this->template]);
 		$registry = $this->createStub(IMessageTransportRegistry::class);
-		$registry->method('getTransports')->willReturn(array_fill_keys(['log','inapp','smtp','twiliosms'], $this->createStub(IMessageTransport::class)));
+		$registry->method('getTransports')->willReturn(
+			array_fill_keys(
+				[
+					'log',
+					'inapp',
+					'smtp',
+					'twiliosms'
+				],
+				$this->createStub(IMessageTransport::class)
+			)
+		);
 		$registry->method('getDefaultTransportName')->willReturn('log');
-		$registry->method('getTransportSettings')->willReturnCallback(fn() => ['enabled' => $this->enabled,
-			'verified_destinations' => '{"42":{"address":"+49301234567"}}']);
-		$registry->method('getTransport')->willReturnCallback(function ($name) {
+		$registry->method('getTransportSettings')->willReturnCallback(
+			fn() => [
+				'enabled' => $this->enabled,
+				'verified_destinations' => '{"42":{"address":"+49301234567"}}'
+			]
+		);
+		$registry->method('getTransport')->willReturnCallback(
+			function ($name) {
 			$transport = $this->createStub(IMessageTransport::class);
-			$transport->method('personalDestination')->willReturn(['log'=>'','inapp'=>'user','smtp'=>'email','twiliosms'=>'phone'][$name]);
+			$transport->method('personalDestination')->willReturn(
+				[
+					'log'=>'',
+					'inapp'=>'user',
+					'smtp'=>'email',
+					'twiliosms'=>'phone'
+				][$name]
+			);
 			return $transport;
-		});
+		}
+		);
 		$this->preferences = new NotificationPreferences($users, $auth, $store, $templates, $registry);
-		$this->message = new Message('demo','Test','Text', recipients: [new MessageAddress('user', '42')],
-			metadata: ['notification_user' => ['id'=>'42','owner'=>$this->preferences->owner($this->user)]]);
+		$this->message = new Message(
+			'demo',
+			'Test',
+			'Text',
+			recipients: [new MessageAddress('user', '42')],
+			metadata: [
+				'notification_user' => [
+					'id'=>'42',
+					'owner'=>$this->preferences->owner($this->user)
+				]
+			]
+		);
 	}
 
 	public function testMailingUsesIdenticalSelectedChannelsEvenWithoutEmail(): void {
@@ -78,7 +147,17 @@ final class NotificationPreferencesTest extends TestCase {
 		self::assertSame(['twiliosms'=>'+49301234567'], $p->destinations($this->user,$probe));
 		$this->user->email = 'alice@example.org';
 		$p->save('demo', ['inapp','smtp','twiliosms']);
-		self::assertSame(['inapp'=>'42','smtp'=>'alice@example.org','twiliosms'=>'+49301234567'], $p->destinations($this->user,$probe));
+		self::assertSame(
+			[
+				'inapp'=>'42',
+				'smtp'=>'alice@example.org',
+				'twiliosms'=>'+49301234567'
+			],
+			$p->destinations(
+				$this->user,
+				$probe
+			)
+		);
 		$p->save('demo', []);
 		self::assertSame('no_destination', $recipients->reason('demo', $this->user));
 		self::assertSame([], $p->destinations($this->user,$probe));
@@ -97,7 +176,16 @@ final class NotificationPreferencesTest extends TestCase {
 		self::assertSame([], $this->records);
 		$p->save('demo', ['inapp','smtp']);
 		self::assertSame(['inapp','smtp'], $p->rows()[0]['selected']);
-		self::assertSame(['inapp'=>'42','smtp'=>'alice@example.org'], $p->destinations($this->user, $this->message));
+		self::assertSame(
+			[
+				'inapp'=>'42',
+				'smtp'=>'alice@example.org'
+			],
+			$p->destinations(
+				$this->user,
+				$this->message
+			)
+		);
 		$p->save('demo', null);
 		self::assertFalse($p->rows()[0]['custom']);
 		$this->expectException(RuntimeException::class);
@@ -140,7 +228,13 @@ final class NotificationPreferencesTest extends TestCase {
 	}
 
 	public function testAdministrativeRestrictionDoesNotExpandToAllChannels(): void {
-		$this->template = new MessageTemplate('demo','demo','Demo', allowedTransports:['smtp'], defaultTransports:['smtp']);
+		$this->template = new MessageTemplate(
+			'demo',
+			'demo',
+			'Demo',
+			allowedTransports:['smtp'],
+			defaultTransports:['smtp']
+		);
 		self::assertSame(['smtp'], $this->preferences->rows()[0]['channels']);
 		$this->expectException(RuntimeException::class);
 		$this->preferences->save('demo', ['inapp']);
@@ -151,7 +245,17 @@ final class NotificationPreferencesTest extends TestCase {
 		self::assertTrue($p->stillAllowed($this->message, 'inapp'));
 		self::assertSame([], $this->records);
 		$p->save('demo', ['inapp','smtp','twiliosms']);
-		self::assertSame(['inapp'=>'42','smtp'=>'alice@example.org','twiliosms'=>'+49301234567'], $p->destinations($this->user, $this->message));
+		self::assertSame(
+			[
+				'inapp'=>'42',
+				'smtp'=>'alice@example.org',
+				'twiliosms'=>'+49301234567'
+			],
+			$p->destinations(
+				$this->user,
+				$this->message
+			)
+		);
 		$p->save('demo', []);
 		self::assertSame([], $p->destinations($this->user, $this->message));
 		self::assertFalse($p->stillAllowed($this->message, 'inapp'));
@@ -171,7 +275,16 @@ final class NotificationPreferencesTest extends TestCase {
 		self::assertSame($key, $p->owner($this->user));
 		self::assertSame($this->user, $p->recipient('42'));
 		self::assertSame(['inapp','twiliosms'], $p->rows()[0]['selected']);
-		self::assertSame(['inapp'=>'42','twiliosms'=>'+49301234567'], $p->destinations($this->user, $this->message));
+		self::assertSame(
+			[
+				'inapp'=>'42',
+				'twiliosms'=>'+49301234567'
+			],
+			$p->destinations(
+				$this->user,
+				$this->message
+			)
+		);
 		self::assertTrue($p->stillAllowed($this->message, 'inapp'));
 	}
 
@@ -183,12 +296,17 @@ final class NotificationPreferencesTest extends TestCase {
 		$this->records['messaging_preferences'][$key]['templates']['removed-template'] = ['channels'=>['smtp']];
 		$this->records['messaging_preferences'][$other] = ['templates'=>['demo'=>['channels'=>[]]]];
 		$this->records['messaging_transports']['disabled'] = [
-			'enabled'=>false, 'verified_destinations'=>'{"42":{"address":"+49301234567"},"43":{"address":"+49301234568"}}'];
+			'enabled'=>false,
+			'verified_destinations'=>'{"42":{"address":"+49301234567"},"43":{"address":"+49301234568"}}'
+		];
 		$p->eraseUser('42');
 		$p->eraseUser('42');
 		self::assertArrayNotHasKey($key, $this->records['messaging_preferences']);
 		self::assertArrayHasKey($other, $this->records['messaging_preferences']);
-		self::assertSame('{"43":{"address":"+49301234568"}}', $this->records['messaging_transports']['disabled']['verified_destinations']);
+		self::assertSame(
+			'{"43":{"address":"+49301234568"}}',
+			$this->records['messaging_transports']['disabled']['verified_destinations']
+		);
 		self::assertFalse($p->rows()[0]['custom']);
 	}
 
@@ -200,8 +318,11 @@ final class NotificationPreferencesTest extends TestCase {
 	public function testDeleteScopedAndDeniedAfterRevocation(): void {
 		$db = $this->createMock(IDatabase::class);
 		$db->method('escape')->willReturnArgument(0);
-		$db->expects(self::once())->method('nonQuery')->with(self::stringContains(
-			"WHERE owner_key='" . $this->preferences->owner($this->user) . "' AND queue_id='q1'"));
+		$db->expects(self::once())->method('nonQuery')->with(
+			self::stringContains(
+				"WHERE owner_key='" . $this->preferences->owner($this->user) . "' AND queue_id='q1'"
+			)
+		);
 		$inbox = new DatabaseMessageInbox($db, $this->preferences);
 		$inbox->change('delete', 'q1');
 		$this->grant = false;
@@ -230,11 +351,18 @@ final class NotificationPreferencesTest extends TestCase {
 		$session = $this->createStub(\Base3\CoreFoundation\Session\Api\ISession::class);
 		$session->method('get')->willReturn($token);
 		$display = new \Base3\MessageHub\Display\MyNotificationsDisplay(
-			$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class), $request,
+			$this->createStub(\Base3\CoreFoundation\Api\IClassMap::class),
+			$request,
 			$this->createStub(\Base3\CoreFoundation\Api\IMvcView::class),
 			$this->createStub(\Base3\CoreFoundation\Api\IAssetResolver::class),
 			$this->createStub(\Base3\CoreFoundation\LinkTarget\Api\ILinkTargetService::class),
-			$session, $this->preferences, new DatabaseMessageInbox($this->createStub(IDatabase::class), $this->preferences));
+			$session,
+			$this->preferences,
+			new DatabaseMessageInbox(
+				$this->createStub(IDatabase::class),
+				$this->preferences
+			)
+		);
 		self::assertFalse(json_decode($display->getOutput('json'), true)['ok']);
 		self::assertSame(403, http_response_code());
 		self::assertSame([], $this->records);
@@ -250,13 +378,18 @@ final class NotificationPreferencesTest extends TestCase {
 	public function testInboxUsesOnlyVerifiedOwnerAndRejectsWithdrawnGrant(): void {
 		$db = $this->createMock(IDatabase::class);
 		$db->method('escape')->willReturnArgument(0);
-		$db->expects(self::once())->method('nonQuery')->with(self::stringContains(
-			"'q1','" . $this->preferences->owner($this->user) . "','demo','Test','Text'"));
+		$db->expects(self::once())->method('nonQuery')->with(
+			self::stringContains(
+				"'q1','" . $this->preferences->owner($this->user) . "','demo','Test','Text'"
+			)
+		);
 		$inbox = new DatabaseMessageInbox($db, $this->preferences);
 		$transport = new \Base3\MessageHub\Transport\InAppMessageTransport(
 			$this->createStub(\Base3\CoreFoundation\ConfigValue\Api\IConfigValueResolver::class),
 			$this->createStub(\Base3\CoreFoundation\Logger\Api\ILogger::class),
-			$this->createStub(\Base3\CoreFoundation\Translation\Api\ITranslation::class), $inbox);
+			$this->createStub(\Base3\CoreFoundation\Translation\Api\ITranslation::class),
+			$inbox
+		);
 		$message = $this->message->withMetadata(['queue_id'=>'q1']);
 		self::assertFalse($transport->send($message, ['enabled'=>false])->isSuccess());
 		self::assertTrue($transport->send($message, ['enabled'=>true])->isSuccess());

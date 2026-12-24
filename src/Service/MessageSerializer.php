@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -58,12 +58,15 @@ final class MessageSerializer {
 				'address' => $recipient->getAddress(),
 				'name' => $recipient->getName()
 			],
-			'attachments' => array_map(static fn($attachment): array => [
-				'name' => $attachment->getName(),
-				'mime_type' => $attachment->getMimeType(),
-				'source' => $attachment->getSource(),
-				'inline' => $attachment->isInline()
-			], $message->getAttachments())
+			'attachments' => array_map(
+				static fn($attachment): array => [
+					'name' => $attachment->getName(),
+					'mime_type' => $attachment->getMimeType(),
+					'source' => $attachment->getSource(),
+					'inline' => $attachment->isInline()
+				],
+				$message->getAttachments()
+			)
 		];
 	}
 

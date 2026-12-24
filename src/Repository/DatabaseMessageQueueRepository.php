@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -52,8 +52,10 @@ final class DatabaseMessageQueueRepository implements IMessageQueueRepository {
 		}
 		$this->database->connect();
 		$where = "BINARY JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.notification_user.owner'))=" . $this->quote($ownerKey);
-		$rows = $this->database->multiQuery('SELECT id, type_name, transport_name, status, attempts, priority, not_before, created_at, updated_at, processed_at, message_json FROM base3_messaging_queue WHERE '
-			. $where . ' AND id>' . $this->quote($after) . ' ORDER BY id ASC LIMIT ' . $limit);
+		$rows = $this->database->multiQuery(
+			'SELECT id, type_name, transport_name, status, attempts, priority, not_before, created_at, updated_at, processed_at, message_json FROM base3_messaging_queue WHERE '
+			. $where . ' AND id>' . $this->quote($after) . ' ORDER BY id ASC LIMIT ' . $limit
+		);
 		if ($this->database->isError()) {
 			throw new \RuntimeException('Messaging privacy read failed.');
 		}
@@ -102,29 +104,50 @@ final class DatabaseMessageQueueRepository implements IMessageQueueRepository {
 		$owner = $metadata['notification_user']['owner'] ?? null;
 		$idempotent = is_array($mailing) && ($mailing['mode'] ?? null) === 'regular';
 		if ($idempotent) {
-			if (!is_string($owner) || !preg_match('/^[a-f0-9]{64}$/D', $owner) || !is_string($mailing['run'] ?? null)
-				|| !preg_match('/^[a-f0-9]{32}$/D', $mailing['run']) || ($mailing['id'] ?? null) !== $message->getTypeName()) {
+			if (!is_string($owner) || !preg_match(
+				'/^[a-f0-9]{64}$/D',
+				$owner
+			) || !is_string($mailing['run'] ?? null)
+				|| !preg_match(
+					'/^[a-f0-9]{32}$/D',
+					$mailing['run']
+				) || ($mailing['id'] ?? null) !== $message->getTypeName()) {
 				throw new \InvalidArgumentException('Invalid mailing queue identity.');
 			}
 			if ($transportName === '') throw new \InvalidArgumentException('A regular mailing requires an explicit selected transport.');
 			// A regular delivery is unique for mailing, run, account and transport.
 			// Resolve that identity in the existing queue, retaining already accepted
 			// record IDs and their delivery/inbox references.
-			$existing = $this->database->multiQuery('SELECT id FROM base3_messaging_queue WHERE type_name=' . $this->quote($mailing['id'])
+			$existing = $this->database->multiQuery(
+				'SELECT id FROM base3_messaging_queue WHERE type_name=' . $this->quote($mailing['id'])
 				. ' AND transport_name=' . $this->quote($transportName)
 				. " AND JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.mailing.mode'))='regular'"
 				. " AND JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.mailing.id'))=" . $this->quote($mailing['id'])
 				. " AND JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.mailing.run'))=" . $this->quote($mailing['run'])
 				. " AND JSON_UNQUOTE(JSON_EXTRACT(message_json,'$.metadata.notification_user.owner'))=" . $this->quote($owner)
-				. ' LIMIT 2');
+				. ' LIMIT 2'
+			);
 			if ($this->database->isError() || count($existing) > 1) throw new \RuntimeException('Mailing queue identity lookup failed.');
 			if ($existing) return (string)$existing[0]['id'];
-			$id = 'que_m_' . hash('sha256', json_encode([$mailing['id'], $mailing['run'], $owner, $transportName], JSON_THROW_ON_ERROR));
+			$id = 'que_m_' . hash(
+				'sha256',
+				json_encode(
+					[
+						$mailing['id'],
+						$mailing['run'],
+						$owner,
+						$transportName
+					],
+					JSON_THROW_ON_ERROR
+				)
+			);
 		}
 		$now = $this->now();
 		$readyAt = $notBefore !== null ? date('Y-m-d H:i:s', $notBefore) : $now;
-		$this->database->nonQuery('INSERT INTO base3_messaging_queue (id, type_name, transport_name, subject, status, priority, attempts, max_attempts, not_before, message_json, created_at, updated_at) VALUES (' . $this->quote($id) . ', ' . $this->quote($message->getTypeName()) . ', ' . $this->quote($transportName) . ', ' . $this->quote($message->getSubject()) . ', ' . $this->quote('queued') . ', ' . (int)$priority . ', 0, 3, ' . $this->quote($readyAt) . ', ' . $this->quote($this->serializer->encode($message)) . ', ' . $this->quote($now) . ', ' . $this->quote($now) . ')' .
-			($idempotent ? ' ON DUPLICATE KEY UPDATE id=id' : ''));
+		$this->database->nonQuery(
+			'INSERT INTO base3_messaging_queue (id, type_name, transport_name, subject, status, priority, attempts, max_attempts, not_before, message_json, created_at, updated_at) VALUES (' . $this->quote($id) . ', ' . $this->quote($message->getTypeName()) . ', ' . $this->quote($transportName) . ', ' . $this->quote($message->getSubject()) . ', ' . $this->quote('queued') . ', ' . (int)$priority . ', 0, 3, ' . $this->quote($readyAt) . ', ' . $this->quote($this->serializer->encode($message)) . ', ' . $this->quote($now) . ', ' . $this->quote($now) . ')' .
+			($idempotent ? ' ON DUPLICATE KEY UPDATE id=id' : '')
+		);
 		if ($this->database->isError()) throw new \RuntimeException('Queue insert failed.');
 		return $id;
 	}
@@ -136,8 +159,10 @@ final class DatabaseMessageQueueRepository implements IMessageQueueRepository {
 		$lockedUntil = date('Y-m-d H:i:s', time() + max(60, $lockSeconds));
 		$due = "(status='queued' OR status='retry_wait') AND not_before <= " . $this->quote($now);
 		$target = $queueId === null ? '' : ' AND id=' . $this->quote($queueId);
-		$rows = $this->database->multiQuery('SELECT * FROM base3_messaging_queue WHERE ' . $due . $target
-			. ' ORDER BY priority ASC, created_at ASC LIMIT 0, ' . $limit);
+		$rows = $this->database->multiQuery(
+			'SELECT * FROM base3_messaging_queue WHERE ' . $due . $target
+			. ' ORDER BY priority ASC, created_at ASC LIMIT 0, ' . $limit
+		);
 		$result = [];
 		foreach($rows as $row) {
 			$id = (string)$row['id'];
@@ -203,7 +228,14 @@ final class DatabaseMessageQueueRepository implements IMessageQueueRepository {
 
 	private function fromRow(array $row, string $status = ''): QueuedMessage {
 		$message = $this->serializer->decode((string)$row['message_json']);
-		return new QueuedMessage((string)$row['id'], $message, (string)$row['transport_name'], $status !== '' ? $status : (string)$row['status'], (int)$row['attempts'], (int)$row['max_attempts']);
+		return new QueuedMessage(
+			(string)$row['id'],
+			$message,
+			(string)$row['transport_name'],
+			$status !== '' ? $status : (string)$row['status'],
+			(int)$row['attempts'],
+			(int)$row['max_attempts']
+		);
 	}
 
 	private function adminRow(array $row): array {

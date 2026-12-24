@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -68,18 +68,20 @@ abstract class AbstractHttpMessageTransport extends AbstractMessageTransport {
 		$headerLines[] = 'User-Agent: BASE3-MessageHub/1.0';
 		$headerLines[] = 'Accept: application/json, text/plain, */*';
 
-		curl_setopt_array($curl, [
-			CURLOPT_CUSTOMREQUEST => $method,
-			CURLOPT_HTTPHEADER => $headerLines,
-			CURLOPT_CONNECTTIMEOUT => max(1, min($timeout, 60)),
-			CURLOPT_TIMEOUT => max(1, min($timeout, 120)),
-			CURLOPT_FOLLOWLOCATION => false,
-			CURLOPT_MAXREDIRS => 0,
-			CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-			CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
-			CURLOPT_SSL_VERIFYPEER => $verifyTls,
-			CURLOPT_SSL_VERIFYHOST => $verifyTls ? 2 : 0,
-			CURLOPT_HEADERFUNCTION => function($curl, string $line) use (&$responseHeaders): int {
+		curl_setopt_array(
+			$curl,
+			[
+				CURLOPT_CUSTOMREQUEST => $method,
+				CURLOPT_HTTPHEADER => $headerLines,
+				CURLOPT_CONNECTTIMEOUT => max(1, min($timeout, 60)),
+				CURLOPT_TIMEOUT => max(1, min($timeout, 120)),
+				CURLOPT_FOLLOWLOCATION => false,
+				CURLOPT_MAXREDIRS => 0,
+				CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+				CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+				CURLOPT_SSL_VERIFYPEER => $verifyTls,
+				CURLOPT_SSL_VERIFYHOST => $verifyTls ? 2 : 0,
+				CURLOPT_HEADERFUNCTION => function($curl, string $line) use (&$responseHeaders): int {
 				$length = strlen($line);
 				$separator = strpos($line, ':');
 				if($separator === false) {
@@ -94,7 +96,10 @@ abstract class AbstractHttpMessageTransport extends AbstractMessageTransport {
 
 				return $length;
 			},
-			CURLOPT_WRITEFUNCTION => function($curl, string $chunk) use (&$responseBody, &$responseTruncated, $maximumResponseBytes): int {
+				CURLOPT_WRITEFUNCTION => function(
+					$curl,
+					string $chunk
+				) use (&$responseBody, &$responseTruncated, $maximumResponseBytes): int {
 				$remaining = $maximumResponseBytes - strlen($responseBody);
 				$length = strlen($chunk);
 
@@ -108,7 +113,8 @@ abstract class AbstractHttpMessageTransport extends AbstractMessageTransport {
 
 				return $length;
 			}
-		]);
+			]
+		);
 
 		if($method !== 'GET' && $body !== '') {
 			curl_setopt($curl, CURLOPT_POSTFIELDS, $body);

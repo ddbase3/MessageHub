@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -37,8 +37,14 @@ final class MessageQueueAdminDisplay implements IDisplay {
 	use MessageGridTrait;
 
 	private const EXPORT_FIELDS = [
-		'id', 'created_at', 'status', 'type_name', 'subject',
-		'transport_name', 'attempts', 'last_error'
+		'id',
+		'created_at',
+		'status',
+		'type_name',
+		'subject',
+		'transport_name',
+		'attempts',
+		'last_error'
 	];
 
 	public function __construct(
@@ -66,10 +72,12 @@ final class MessageQueueAdminDisplay implements IDisplay {
 	}
 
 	public function getOutput(string $out = 'html', bool $final = false): string {
-		if (!$this->settingsAuthorization->decide(new AuthorizationRequest(
-			$this->settingsAuthorization->getDefaultAuthority(),
-			Permission::for('feature', \Base3\MessageHub\SettingsTab\MessagequeueadminSettingsTab::getName())
-		))->isAllowed()) {
+		if (!$this->settingsAuthorization->decide(
+			new AuthorizationRequest(
+				$this->settingsAuthorization->getDefaultAuthority(),
+				Permission::for('feature', \Base3\MessageHub\SettingsTab\MessagequeueadminSettingsTab::getName())
+			)
+		)->isAllowed()) {
 			http_response_code(403);
 			return '';
 		}
@@ -90,7 +98,15 @@ final class MessageQueueAdminDisplay implements IDisplay {
 		$this->configureExport();
 		$this->view->assign('translations', $translations);
 		$this->view->assign('grid_strings', $gridStrings);
-		$this->view->assign('service', $this->linkTargetService->getLink(['name' => self::getName(), 'out' => 'json']));
+		$this->view->assign(
+			'service',
+			$this->linkTargetService->getLink(
+				[
+					'name' => self::getName(),
+					'out' => 'json'
+				]
+			)
+		);
 		$this->view->assign('resolve', fn($src) => $this->assetResolver->resolve((string)$src));
 		$this->view->assign('transport_filter_options', $this->filterOptionService->getQueueTransportOptions());
 		$this->view->assign('type_filter_options', $this->filterOptionService->getQueueTypeOptions());

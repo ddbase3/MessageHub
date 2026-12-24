@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -26,9 +26,14 @@ final class LogMessageTransportTest extends TestCase {
 
 	public function testEnabledTransportLogsMessageWithoutExternalDelivery(): void {
 		$logger = $this->createMock(ILogger::class);
-		$logger->expects(self::once())->method('info')->with('MessageHub log transport received message', [
-			'scope' => 'messagehub', 'type_name' => 'notice', 'subject' => 'Subject'
-		]);
+		$logger->expects(self::once())->method('info')->with(
+			'MessageHub log transport received message',
+			[
+				'scope' => 'messagehub',
+				'type_name' => 'notice',
+				'subject' => 'Subject'
+			]
+		);
 		$transport = new LogMessageTransport($logger);
 		self::assertSame('log', $transport::getName());
 		self::assertSame('No delivery settings required.', $transport->getSettingsSummary());

@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -139,15 +139,24 @@ abstract class AbstractMessageTransport {
 	}
 
 	protected function createSummary(array $parts): string {
-		$parts = array_values(array_filter(array_map(
-			fn(mixed $part): string => is_scalar($part) ? trim((string)$part) : '',
-			$parts
-		), fn(string $part): bool => $part !== ''));
+		$parts = array_values(
+			array_filter(
+				array_map(
+					fn(mixed $part): string => is_scalar($part) ? trim((string)$part) : '',
+					$parts
+				),
+				fn(string $part): bool => $part !== ''
+			)
+		);
 
 		return $parts !== [] ? implode(' | ', $parts) : 'Not configured.';
 	}
 
-	protected function success(string $message, string $externalId = '', array $details = []): MessageDeliveryResult {
+	protected function success(
+		string $message,
+		string $externalId = '',
+		array $details = []
+	): MessageDeliveryResult {
 		return new MessageDeliveryResult(true, $message, $externalId, $details);
 	}
 
@@ -155,11 +164,18 @@ abstract class AbstractMessageTransport {
 		return new MessageDeliveryResult(false, $message, '', $details);
 	}
 
-	protected function failureFromException(string $transport, Throwable $exception, array $details = []): MessageDeliveryResult {
-		$this->logger->warning($transport . ' delivery failed', [
-			'scope' => 'messagehub',
-			'error' => $exception->getMessage()
-		]);
+	protected function failureFromException(
+		string $transport,
+		Throwable $exception,
+		array $details = []
+	): MessageDeliveryResult {
+		$this->logger->warning(
+			$transport . ' delivery failed',
+			[
+				'scope' => 'messagehub',
+				'error' => $exception->getMessage()
+			]
+		);
 
 		$details['exception'] = get_class($exception);
 
@@ -178,7 +194,16 @@ abstract class AbstractMessageTransport {
 		$parts = [];
 		$multi = function_exists('mb_strlen') && function_exists('mb_substr');
 		while ($value !== '') {
-			$part = $multi ? mb_substr($value, 0, $maximumLength, 'UTF-8') : substr($value, 0, $maximumLength);
+			$part = $multi ? mb_substr(
+				$value,
+				0,
+				$maximumLength,
+				'UTF-8'
+			) : substr(
+				$value,
+				0,
+				$maximumLength
+			);
 			$end = strlen($part);
 			if ($end === strlen($value)) {
 				$parts[] = $value;

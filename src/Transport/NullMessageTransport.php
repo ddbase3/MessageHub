@@ -8,10 +8,10 @@
  * Transport-neutral contracts are defined by MessagingFoundation.
  *
  * Developed by Daniel Dahme
- * Licensed under GPL-3.0
+ * Licensed under GPL-3.0-or-later
  * https://www.gnu.org/licenses/gpl-3.0.en.html
  *
- * https://base3.de
+ * https://base3.de/v/messagehub
  * https://github.com/ddbase3/MessageHub
  **********************************************************************/
 
@@ -52,11 +52,16 @@ final class NullMessageTransport implements IMessageTransport {
 			return new MessageDeliveryResult(false, 'Null transport is disabled.');
 		}
 
-		return new MessageDeliveryResult(true, 'Message discarded by Null transport.', '', [
-			'transport' => self::getName(),
-			'discarded' => true,
-			'reason' => $this->readString($settings, 'reason', '')
-		]);
+		return new MessageDeliveryResult(
+			true,
+			'Message discarded by Null transport.',
+			'',
+			[
+				'transport' => self::getName(),
+				'discarded' => true,
+				'reason' => $this->readString($settings, 'reason', '')
+			]
+		);
 	}
 
 	public function getSchema(): array {
